@@ -101,7 +101,7 @@ Shapes to start from; each milestone's pull request settles the details. Every t
 
 | Milestone | Tables and columns | Notes |
 | --- | --- | --- |
-| M17 | `payment_schedule_items` (`quote_id`, `label`, `percent_bp` or `amount_minor`, `due_on_kind`: signing, phase, date), `billing_items` (`project_id`, `phase_id`, `amount_minor`, `status`, `invoice_id`), `invoices.phase_id` | The last part takes the rounding, so parts always add up to the total |
+| M17 | `quotes.payment_schedule`, `projects.quote_id`, `projects.scope`, `billing_items`, `invoices.phase_id` | Exact shapes in `../00-plan/build-specs.md`. The last part takes the rounding, so parts always add up to the total |
 | M18 | `events`, `automation_settings`, `automation_runs` | `../02-product/automations.md`; unique on (`workspace_id`, `automation`, `event_id`) |
 | M19 | `retainers` (`client_id`, `project_id`, `amount_minor`, `billing_day`, `starts_on`, `ends_on`, `paused_at`), `retainer_periods` | One period, one invoice; day 31 bills on the month's last day |
 | M20 | `payments.tds_minor`, `tds_certificates`, `payment_claims`, `credit_notes`, `credit_note_items` | Settled = received + TDS + credit. Credit notes have their own series |

@@ -2,7 +2,9 @@
 
 Updated by Claude at the end of every working session. The founder can read this page to see where things stand.
 
-**Current phase:** Build (M5 onward). G2 approved 26 Oct 2026.
+**New here? Read `handover.md` first.**
+
+**Current phase:** Build. "Built" means the code, screens and tests are there; "waits" names the key or account it needs. G2 approved 26 Oct 2026.
 **Next gate:** G3 Beta ready.
 
 ## Gates
@@ -24,24 +26,27 @@ Updated by Claude at the end of every working session. The founder can read this
 | M2 | Core components | Done | [#2](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/2) | 22 components with every state in Storybook; 39 component tests; 54 story axe checks (27 stories, light and dark). |
 | M3 | Patterns | Done | [#3](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/3) | 13 patterns, the three reference screens rebuilt, core money and tax helpers (43 tests, 100% coverage), 56 component tests, 82 story checks. |
 | M4 | Wireframes and prototype | Done (G1, G2 approved) | [#4](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/4), [#5](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/5) | 42 screens, wireframes then hi-fi, with clickable task flows. R2 and the tree test run before G3. |
-| M5 | Accounts and workspaces | In progress | [#6](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/6) (part 1) | Part 1 (data layer): schema, RLS, roles, invitations, audit log, 21 database tests incl. cross-tenant. Part 2 (sign-in, setup, invites UI, switcher) needs the Supabase dev project. |
-| M6 | App shell and platform | In progress | [#7](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/7) (part 1) | Part 1 (no keys needed): plans and limits, notifications and settings, audit log reader, data export, Razorpay subscription webhook, health check with the database. Part 2 (settings screens, palette search, subscribing) needs sign-in (M5 part 2) and Razorpay test keys. |
-| M7 | Onboarding | In progress | [#14](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/14) | Example mode (D-043) and on the database (D-057, D-063): setup checklist from real records, example data loaded and removed by owners. e2e path 2 waits on signed-in browser checks. |
-| M8 | Leads | In progress | [#8](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/8) (part 1) | Part 1 (data layer): stages, leads, timeline, follow-ups, board totals, filters, CSV import and export, enquiry form, 23 database tests. Part 2 (screens) needs sign-in. |
-| M9 | Clients and conversion | In progress | [#9](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/9) (part 1) | Part 1 (data layer): clients, contacts, GSTIN, lead to client, portal access by verified email, 16 database tests. Part 2 (screens, sending the portal link) needs sign-in. |
-| M10 | Quotes and proposals | In progress | [#10](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/10) (part 1) | Part 1 (data layer): numbering, GST totals, proposals from the template, the public link with views, email-code signing with an unchangeable record, decline and expiry, plan limits; 15 database tests. Part 2 (editor, public page, PDFs, emails) needs sign-in, Storage and Resend. |
-| M11 | Projects, phases and gates | In progress | [#11](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/11) (part 1) | Part 1 (data layer): templates, projects, team access, checklist progress, phase order, gate requests and decisions (client and internal) that can't be bypassed, portal view, saved templates; 17 database tests. Part 2 (screens) needs sign-in. |
-| M12 | Tasks and team | In progress | | Part 1 (data layer): tasks with board order, subtasks, my tasks, calendar range, comments with mentions, daily updates, team counts; 9 database tests. Part 2 (screens) needs sign-in. |
-| M13 | Invoices and payments | In progress | [#14](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/14) | Example mode (D-045, D-046), data layer (D-050) and screens on the database (D-051): editor, issue and numbering, payments, PDFs, reminders, pay link. Waits on Razorpay test keys, Resend and Storage. |
-| M14 | Client portal | In progress | [#14](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/14) | Example mode (D-043) and on the database (D-058): sign-in by invited email, home, projects with approvals, invoices, messages both ways, account. Waits on Razorpay test keys (online payment), Resend (emails) and Storage (logos). |
-| M15 | Dashboard and Today | In progress | | Built in example mode (D-047): money figures in rupees with converted currencies, win rate, projects at risk with reasons, links to filtered lists, first-week empty state. Waits on the database. |
-| M16 | Hardening | Not started | | |
-| M17 to M21 | Wave 1: Connected | Planned | | Added 31 Dec 2026 (D-077). Starts with M17. |
+| M5 | Accounts and workspaces | Built | [#6](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/6) (part 1) | Data layer and screens (D-052 to D-055, D-068, D-071). Waits: Google and phone providers, two-factor check on Supabase. |
+| M6 | App shell and platform | Built | [#7](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/7) (part 1) | Settings, palette, notifications, audit log, export and limits on the database. Waits: Razorpay to pay for a plan. |
+| M7 | Onboarding | Built | [#14](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/14) | Checklist and example data on the database (D-057, D-063). |
+| M8 | Leads | Built | [#8](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/8) (part 1) | Board, table, filters, saved views, CSV, enquiry form on the database (D-052, D-064, D-066). |
+| M9 | Clients and conversion | Built | [#9](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/9) (part 1) | On the database (D-052). A signed proposal makes the client. Waits: Resend for the invitation, Storage for files. |
+| M10 | Quotes and proposals | Built | [#10](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/10) (part 1) | On the database (D-054, D-067). Waits: Resend for signing codes, Storage for stored PDFs. |
+| M11 | Projects, phases and gates | Built | [#11](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/11) (part 1) | On the database (D-053). Missing: a screen to save your own template (M25). |
+| M12 | Tasks and team | Built | | On the database (D-053, D-065). Waits: Storage for attachments. |
+| M13 | Invoices and payments | Built | [#14](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/14) | On the database (D-050, D-051). Waits: Razorpay, Resend, the CA. Missing: proforma invoices. |
+| M14 | Client portal | Built | [#14](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/14) | On the database (D-058). Waits: Razorpay, Resend, Storage. |
+| M15 | Dashboard and Today | Built | | On the database (D-057). |
+| M16 | Hardening | In progress | | Security part 1 and speed done. Left: public home, pricing and legal pages, Sentry, PostHog, signed-in browser run, security scan, two weeks of real use (`build-specs.md`). |
+| M17 | Carry everything forward | In progress | | Started 31 Dec 2026, on the founder's word. |
+| M18 to M21 | Wave 1: Connected | Planned | | Added 31 Dec 2026 (D-077). |
 | M22 to M36 | Waves 2 and 3 | Planned | | After G3; both before G4 (question 25). |
 
 ## Session log
 
 Newest first. One short entry per session: what was done, what is next, blockers.
+
+- **31 Dec 2026 (handover, build specs, start of M17):** The founder will work from several Claude accounts, so everything a new session needs is now in the repository: `handover.md` (what is built, checked against the code, what isn't, how to continue) and `build-specs.md` (how to build M17 to M36). The milestone table above was out of date and is corrected. Found with no milestone, now in M16: the public home, pricing and legal pages, Sentry and PostHog. CI is red on every pull request because of new advisories in dependencies, not our code. The founder said to start building; M17 is next.
 
 - **31 Dec 2026 (market teardown and new plan):** At the founder's request, studied Clienter and 19 other products (three only through other sources) from their public pages, compared them with our code, and updated the plan. New: `docs/01-research/market-teardown-2026-12.md`, `docs/02-product/automations.md`, milestones M17 to M36 in three waves (D-077), automations as plain switches (D-078), questions 25 to 29. Corrected: gate G3 marked "nothing asked again" as met, but quotes and proposals don't carry into projects and invoices yet. Documents only; no code changed. Next: M17, carry everything forward. Blockers: the keys in question 7 (Resend, Inngest, Storage, Razorpay), the CA (question 10) and the lawyer (question 11).
 

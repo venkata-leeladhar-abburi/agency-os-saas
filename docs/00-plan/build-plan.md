@@ -61,13 +61,13 @@ Built-in content (phase template, pipeline defaults, proposal template, invoice 
 
 ## Milestones after the core (M17 to M36)
 
-Added 31 December 2026 (D-077, proposed; confirm in open question 25). Built **one at a time, in this order**. Each one is a short spec, screens in the design system, the build, tests, then a pull request. Automation numbers refer to `../02-product/automations.md`. Size: S is one session, M is two or three, L is more and splits into several pull requests.
+Added 31 December 2026 (D-077, proposed; confirm in open question 25). Built **one at a time, in this order**. Each one is a short spec, screens in the design system, the build, tests, then a pull request. Automation numbers refer to `../02-product/automations.md`. Size: S is one session, M is two or three, L is more and splits into several pull requests. **How to build each one is in `build-specs.md`.**
 
 ### Wave 1: Connected (before G3)
 
 | # | Milestone | What we build | Joins | Size | Done when | Needs from the founder |
 | --- | --- | --- | --- | --- | --- | --- |
-| M17 | Carry everything forward | Payment schedule on quotes and proposals (parts by percent or amount; due on signing, on a phase's approval, or on a date). A billing plan on the project. Quote to invoice. Proposal to project with budget, dates and scope. Invoice linked to its phase. "Next" on every record | Quote, proposal, project, phase, invoice | M | From a signed proposal, the project and every invoice are made without retyping a field; the billing plan always adds up to the quote's total, tested to the paisa | Default schedule (27) |
+| M17 | Carry everything forward | Payment schedule on quotes and proposals (parts by percent; due on signing, on a phase's approval, or on a date). A billing plan on the project. Quote to invoice. Proposal to project with budget, dates and scope. Invoice linked to its phase. "Next" on every record | Quote, proposal, project, phase, invoice | M | From a signed proposal, the project and every invoice are made without retyping a field; the billing plan always adds up to the quote's total, tested to the paisa | Default schedule (27) |
 | M18 | Automations | Events, rules and runs; Settings, Automations; Ready for you in Today. Automations 3 to 5, 8 to 10, 13, 15 to 17 | Everything above | L | Signing in the test gives a client, project, draft advance invoice and waiting portal invite; the same event run twice changes nothing; every automation can be switched off | Which act alone (27) |
 | M19 | Retainers and recurring invoices | Amount, billing day, start, end, pause; drafts on the day; monthly recurring revenue on the dashboard; price change from a date; automation 28 | Client, project, invoice | M | A year of billing days in a test gives 12 correct invoices with gapless numbers, including the 31st and a pause | |
 | M20 | India money, complete | TDS on a payment and its certificate; receipts; "I've paid" with proof; credit notes; GST return export; UPI QR on the PDF; automations 25 to 27 and 29 | Invoice, payment, portal, reminders | M | An invoice paid less TDS shows as settled and reminders stop; the export matches the invoices to the paisa | CA review (10) |
@@ -112,7 +112,7 @@ After G4, what's left in `../02-product/roadmap.md` runs the same loop: short sp
 ## How Claude works on its own
 
 **Start of every session**
-1. Read `CLAUDE.md`, then `progress.md`, then the docs for the current milestone.
+1. Read `CLAUDE.md`, then `handover.md`, `progress.md` and the milestone's spec in `build-specs.md`.
 2. Check `open-questions.md` for answers the founder has added.
 3. Pull the latest `main`; create the milestone branch.
 
