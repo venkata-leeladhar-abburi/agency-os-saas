@@ -534,3 +534,16 @@ Add new decisions below this line, numbered D-018 onward. Record gate approvals 
 - **Links in emails:** `NEXT_PUBLIC_APP_URL`, else the deployment's own `VERCEL_URL`, so previews don't send relative links (`lib/app-url.ts`).
 - **Prototype:** `/prototype` is hidden on the production domain unless `PROTOTYPE_PUBLIC=1` (open on previews and locally for round R2). It was public.
 
+
+### D-077 Three waves before launch, joins first
+**Status:** Proposed (the founder asked for this plan update on 31 Dec 2026; the launch line is open question 25) · **Date:** 31 Dec 2026
+- **Context:** the founder wants one platform with everything an agency needs, simple and automated, at launch. The market teardown (`../01-research/market-teardown-2026-12.md`) found a direct Indian rival at a lower price, and showed that our own records stop handing over after a proposal is signed.
+- **Decision:** milestones M17 to M36 in `build-plan.md`, one at a time, in three waves: Connected (before G3), The whole agency, and Faster and everywhere (both before G4). Themes R0 to R7 keep their numbers. The marketplace, team chat, native apps, e-invoicing and accounting sync move after launch.
+- **Not decided here:** prices (question 26).
+- **Consequences:** launch comes later than with the R1 scope alone; the beta still starts after wave 1, and One Stop can start as soon as the keys are set. G3 and G4 now name the waves they include.
+
+### D-078 Automations are switches in plain words, not a builder
+**Status:** Proposed (the defaults are open question 27) · **Date:** 31 Dec 2026
+- **Decision:** a fixed catalogue (`../02-product/automations.md`), each with Do it, Ask me first or Off. Anything that reaches a client or makes a bill asks first. Events are written with the change, rules are pure functions in `packages/core`, runs are recorded once per event.
+- **Why:** builders need setting up, and most agencies of 2 to 20 people have nobody to do it. This is our judgement, to be checked in the beta.
+- **Consequences:** less freedom at first. A custom rule editor can sit on the same events later.

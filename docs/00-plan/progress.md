@@ -36,10 +36,14 @@ Updated by Claude at the end of every working session. The founder can read this
 | M14 | Client portal | In progress | [#14](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/14) | Example mode (D-043) and on the database (D-058): sign-in by invited email, home, projects with approvals, invoices, messages both ways, account. Waits on Razorpay test keys (online payment), Resend (emails) and Storage (logos). |
 | M15 | Dashboard and Today | In progress | | Built in example mode (D-047): money figures in rupees with converted currencies, win rate, projects at risk with reasons, links to filtered lists, first-week empty state. Waits on the database. |
 | M16 | Hardening | Not started | | |
+| M17 to M21 | Wave 1: Connected | Planned | | Added 31 Dec 2026 (D-077). Starts with M17. |
+| M22 to M36 | Waves 2 and 3 | Planned | | After G3; both before G4 (question 25). |
 
 ## Session log
 
 Newest first. One short entry per session: what was done, what is next, blockers.
+
+- **31 Dec 2026 (market teardown and new plan):** At the founder's request, studied Clienter and 19 other products (three only through other sources) from their public pages, compared them with our code, and updated the plan. New: `docs/01-research/market-teardown-2026-12.md`, `docs/02-product/automations.md`, milestones M17 to M36 in three waves (D-077), automations as plain switches (D-078), questions 25 to 29. Corrected: gate G3 marked "nothing asked again" as met, but quotes and proposals don't carry into projects and invoices yet. Documents only; no code changed. Next: M17, carry everything forward. Blockers: the keys in question 7 (Resend, Inngest, Storage, Razorpay), the CA (question 10) and the lawyer (question 11).
 
 - **9 Nov 2026 (speed):** the founder reported slow data. Measured it: the live functions ran in Washington DC (`iad1`), the database pooler is in Mumbai. Added `apps/web/vercel.json` with `bom1` (D-075). To check after the deploy: `x-vercel-id` starts with `bom1` and `/api/health` gets faster. Next: measure again from Mumbai before touching the connection pool or `withUser()`.
 
