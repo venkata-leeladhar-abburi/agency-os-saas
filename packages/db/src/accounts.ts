@@ -48,6 +48,12 @@ export const ACCOUNT_ERRORS: Record<string, string> = {
   quote_invalid: 'Check the items.',
   quote_not_found: 'That quote doesn’t exist or was deleted.',
   quote_locked: 'This quote was sent, so it can’t change. Make a new version instead.',
+  schedule_invalid: 'Check the payment schedule. Its parts need to add up to 100%.',
+  schedule_part_empty: 'A part of the payment schedule comes to nothing. Raise its percent.',
+  quote_no_client: 'This quote has no client yet. Convert its lead to a client first.',
+  quote_declined: 'This quote was declined. Make a new one to start the project.',
+  quote_has_project: 'This quote already has a project. Open that project instead.',
+  proposal_not_signed: 'The proposal isn’t signed yet. Start the project once the client signs.',
   invoice_prefix_invalid: 'Use letters, numbers and dashes for the prefix, like OSS.',
   payment_terms_invalid: 'Use a whole number of days from 0 to 120.',
   brand_color_invalid: 'Use a hex colour with 6 digits, like #0F766E.',
@@ -56,6 +62,12 @@ export const ACCOUNT_ERRORS: Record<string, string> = {
   invoice_not_found: 'That invoice doesn’t exist or was deleted.',
   invoice_locked:
     'This invoice was issued, so it can’t change. Cancel it and issue a new one if it’s wrong.',
+  invoice_lines_fixed:
+    'This invoice bills a part of the project’s plan, so its client and lines are fixed.',
+  billing_item_not_found: 'That part of the billing plan doesn’t exist, or you can’t bill it.',
+  billing_item_billed: 'This part already has an invoice. Cancel that invoice to bill it again.',
+  billing_item_locked: 'A project’s billing plan is agreed on its quote, so it can’t change.',
+  billing_total_mismatch: 'The billing plan has to add up to the quote’s total.',
   invoice_number_required: 'Issue the invoice to give it a number.',
   invoice_not_payable:
     'Issue the invoice before recording a payment. Cancelled invoices take none.',
@@ -82,6 +94,8 @@ export const ACCOUNT_ERRORS: Record<string, string> = {
   project_name_required: 'Give the project a name.',
   project_not_found: 'That project doesn’t exist or you’re not on it.',
   project_mismatch: 'That person or record isn’t part of this workspace or project.',
+  project_quote_fixed:
+    'A project keeps the quote it was started from. Start a new project from the other quote.',
   template_not_found: 'That template doesn’t exist.',
   template_invalid: 'Check the template.',
   phase_not_found: 'That phase doesn’t exist or you’re not on the project.',
@@ -147,6 +161,8 @@ export function toAccountError(error: unknown): unknown {
   const code = pg?.code;
   if (code === '23505' && message.includes('workspaces_slug_key'))
     return new AccountError('slug_taken');
+  if (code === '23505' && message.includes('projects_quote_key'))
+    return new AccountError('quote_has_project');
   const known = Object.keys(ACCOUNT_ERRORS).find((k) => message === k || message.endsWith(` ${k}`));
   return known ? new AccountError(known) : error;
 }

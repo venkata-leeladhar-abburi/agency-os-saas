@@ -1,24 +1,36 @@
 import {
   BLANK_TEMPLATE,
+  DEFAULT_SCHEDULE,
+  emptyParts,
   projectProgress,
+  readSchedule,
   SEVEN_PHASES,
+  splitQuote,
+  storeBillingLines,
   validateTemplate,
+  type InvoiceTotals,
   type NotificationKey,
+  type PaymentSchedule,
   type PhaseTemplate,
+  type ProposalBlock,
   type TemplatePhase,
 } from '@agency-os/core';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { AccountError, call } from './accounts';
 import type { Tx } from './client';
 import { queueEventEmails } from './email';
+import { isUuid } from './exists';
 import { notify } from './platform';
+import { getProposal, getQuote, totalsOfQuote } from './sales-docs';
 import {
   activities,
+  billingItems,
   checklistItems,
   clientContacts,
   clients,
   gates,
+  leads,
   phases,
   phaseTemplates,
   profiles,
@@ -26,14 +38,17 @@ import {
   projects,
   proposals,
 } from './schema';
+import type { ProjectScope } from './schema/projects';
 
 export type Project = typeof projects.$inferSelect;
 export type Gate = typeof gates.$inferSelect;
 
 export type NewProject = {
-  clientId: string;
+  /** Needed unless it starts from a quote: then the client and currency are the quote's. */
+  clientId?: string;
   name: string;
   type?: Project['type'];
+  /** From a quote, left out means the quote before GST. */
   budgetMinor?: bigint | null;
   currency?: string;
   startOn?: string | null;
@@ -44,6 +59,8 @@ export type NewProject = {
   template?: string;
   /** A signed proposal starts the project with its first gate (Proposal accepted) approved. */
   proposalId?: string;
+  /** The quote it starts from; with only a proposal, that proposal's quote. */
+  quoteId?: string;
   isExample?: boolean;
 };
 
@@ -67,7 +84,209 @@ async function templateFor(tx: Tx, key = 'seven_phases'): Promise<PhaseTemplate>
   return { key: saved.id, name: saved.name, phases: saved.phases as TemplatePhase[] };
 }
 
-/** Creates a project from a template: phases, the internal checklist and the gates. */
+// ---- Starting from a quote or a signed proposal ----
+
+/** The one part of a quote that has no schedule to go by: all of it, now. */
+const FULL_PAYMENT: PaymentSchedule = [
+  { label: 'Full payment', percentBp: 10_000, due: { kind: 'signing' } },
+];
+
+/**
+ * How a quote is billed: its own schedule. A quote made before schedules gets the default one with
+ * the seven phases (it waits for Build), and a single part with any other template, or when the
+ * amount is too small to split.
+ */
+function scheduleOf(totals: InvoiceTotals, stored: unknown, template: string): PaymentSchedule {
+  const schedule =
+    readSchedule(stored) ?? (template === SEVEN_PHASES.key ? DEFAULT_SCHEDULE : FULL_PAYMENT);
+  if (totals.roundOff.amountMinor !== 0n) return FULL_PAYMENT;
+  return emptyParts(splitQuote(totals, schedule)).length ? FULL_PAYMENT : schedule;
+}
+
+/** The proposal's scope block, when it has one with anything in it. */
+function scopeOf(blocks: unknown): ProjectScope | null {
+  const block = (blocks as ProposalBlock[]).find((b) => b.type === 'scope');
+  if (!block || block.included.length + block.excluded.length === 0) return null;
+  return { included: block.included, excluded: block.excluded };
+}
+
+/** The live project started from a quote, if the person can see it. */
+export async function projectForQuote(
+  tx: Tx,
+  quoteId: string,
+): Promise<{ id: string; name: string } | null> {
+  if (!isUuid(quoteId)) return null;
+  const [row] = await tx
+    .select({ id: projects.id, name: projects.name })
+    .from(projects)
+    .where(and(eq(projects.quoteId, quoteId), isNull(projects.deletedAt)));
+  return row ?? null;
+}
+
+/** What a new project carries forward from a quote, and what stands in the way, if anything. */
+export type ProjectStart = {
+  quoteId: string;
+  proposalId: string | null;
+  quoteNumber: string;
+  name: string;
+  clientId: string | null;
+  clientName: string;
+  currency: string;
+  /** The quote before GST. */
+  budgetMinor: bigint;
+  scope: ProjectScope;
+  /** With the default template; createProject settles it for the template picked. */
+  schedule: PaymentSchedule;
+  existing: { id: string; name: string } | null;
+  blocked: 'no_client' | 'not_signed' | 'declined' | null;
+};
+
+/**
+ * Reads what a project started from this quote or proposal takes with it; null when there is no
+ * such quote. A proposal made without a quote carries nothing forward, so it gives null too.
+ */
+export async function projectStart(
+  tx: Tx,
+  from: { proposalId?: string; quoteId?: string },
+): Promise<ProjectStart | null> {
+  let quoteId = from.quoteId;
+  if (from.proposalId) {
+    const given = isUuid(from.proposalId) ? await getProposal(tx, from.proposalId) : null;
+    if (!given?.quoteId || (quoteId && quoteId !== given.quoteId)) return null;
+    quoteId = given.quoteId;
+  }
+  if (!quoteId || !isUuid(quoteId)) return null;
+  const quote = await getQuote(tx, quoteId);
+  if (!quote || quote.deletedAt) return null;
+
+  const sent = await tx
+    .select({ id: proposals.id, status: proposals.status, blocks: proposals.blocks })
+    .from(proposals)
+    .where(and(eq(proposals.quoteId, quoteId), isNull(proposals.deletedAt)))
+    .orderBy(desc(proposals.createdAt));
+  const proposal = from.proposalId
+    ? sent.find((p) => p.id === from.proposalId)
+    : (sent.find((p) => p.status === 'signed') ?? sent[0]);
+
+  // Whoever reads the quote may know who it's for, even before they're on one of the client's
+  // projects (a project lead starting the first one).
+  const [client] = await tx.execute<{ id: string; name: string }>(
+    sql`select id, name from quote_client(${quoteId}::uuid)`,
+  );
+  let clientName = client?.name ?? '';
+  if (!client && quote.leadId) {
+    const [lead] = await tx
+      .select({ name: leads.name, company: leads.company })
+      .from(leads)
+      .where(eq(leads.id, quote.leadId));
+    clientName = lead?.company ?? lead?.name ?? '';
+  }
+  const first = quote.items[0]?.description ?? `Quote ${quote.number}`;
+  return {
+    quoteId,
+    proposalId: proposal?.id ?? null,
+    quoteNumber: quote.number,
+    name: quote.title?.trim() || (clientName ? `${first} for ${clientName}` : first),
+    clientId: client?.id ?? null,
+    clientName,
+    currency: quote.currency,
+    budgetMinor: quote.subtotalMinor,
+    scope: (proposal && scopeOf(proposal.blocks)) ?? {
+      included: quote.items.map((i) => i.description),
+      excluded: [],
+    },
+    schedule: scheduleOf(
+      totalsOfQuote(quote, quote.items),
+      quote.paymentSchedule,
+      SEVEN_PHASES.key,
+    ),
+    existing: await projectForQuote(tx, quoteId),
+    blocked:
+      quote.status === 'declined' || proposal?.status === 'declined'
+        ? 'declined'
+        : proposal && proposal.status !== 'signed'
+          ? 'not_signed'
+          : client
+            ? null
+            : 'no_client',
+  };
+}
+
+const START_ERRORS = {
+  declined: 'quote_declined',
+  not_signed: 'proposal_not_signed',
+  no_client: 'quote_no_client',
+} as const;
+
+/** Checks that a project can start from this quote and holds the quote still while it does. */
+async function lockedStart(tx: Tx, quoteId: string, proposalId?: string) {
+  await call(() => tx.execute(sql`select lock_quote_for_project(${quoteId}::uuid)`));
+  const start = await projectStart(tx, { quoteId, proposalId });
+  if (!start) throw new AccountError('quote_not_found');
+  if (start.existing) throw new AccountError('quote_has_project');
+  if (start.blocked || !start.clientId)
+    throw new AccountError(START_ERRORS[start.blocked ?? 'no_client']);
+  return { ...start, clientId: start.clientId };
+}
+
+/** The client and currency of a project that doesn't start from a quote. */
+async function clientOf(tx: Tx, input: NewProject) {
+  const [client] = input.clientId
+    ? await tx
+        .select({ id: clients.id, currency: clients.currency })
+        .from(clients)
+        .where(and(eq(clients.id, input.clientId), isNull(clients.deletedAt)))
+    : [];
+  if (!client) throw new AccountError('client_not_found');
+  return { clientId: client.id, currency: input.currency ?? client.currency };
+}
+
+/** The project's billing plan: the parts of its quote, each with the lines its invoice will have. */
+async function createBillingPlan(
+  tx: Tx,
+  project: { id: string; workspaceId: string; isExample: boolean; template: string },
+  quoteId: string,
+  phaseIds: Map<string, string>,
+) {
+  const quote = (await getQuote(tx, quoteId))!;
+  const totals = totalsOfQuote(quote, quote.items);
+  // A quote for nothing has nothing to bill.
+  if (totals.total.amountMinor === 0n) return;
+  if (totals.roundOff.amountMinor !== 0n)
+    throw new AccountError(
+      'quote_invalid',
+      'This quote’s total is rounded, so it can’t be billed in parts. Make a new quote without rounding.',
+    );
+  const parts = splitQuote(totals, scheduleOf(totals, quote.paymentSchedule, project.template));
+  await call(() =>
+    tx.insert(billingItems).values(
+      parts.map(({ label, percentBp, due, lines, totalMinor }, position) => ({
+        workspaceId: project.workspaceId,
+        projectId: project.id,
+        quoteId,
+        position,
+        label,
+        percentBp,
+        dueKind: due.kind,
+        phaseName: due.kind === 'phase' ? due.phase : null,
+        phaseId: due.kind === 'phase' ? (phaseIds.get(phaseKey(due.phase)) ?? null) : null,
+        dueOn: due.kind === 'date' ? due.on : null,
+        currency: quote.currency,
+        amountMinor: totalMinor,
+        lines: storeBillingLines(lines),
+        isExample: project.isExample,
+      })),
+    ),
+  );
+}
+
+const phaseKey = (name: string) => name.trim().toLowerCase();
+
+/**
+ * Creates a project from a template: phases, the internal checklist and the gates. Started from a
+ * quote (or the proposal it went out as), the client, currency, scope and billing plan come from
+ * there, and the quote is accepted.
+ */
 export async function createProject(
   tx: Tx,
   workspaceId: string,
@@ -76,24 +295,17 @@ export async function createProject(
 ): Promise<string> {
   const name = input.name.trim();
   if (!name) throw new AccountError('project_name_required');
-  const [client] = await tx
-    .select({ currency: clients.currency })
-    .from(clients)
-    .where(and(eq(clients.id, input.clientId), isNull(clients.deletedAt)));
-  if (!client) throw new AccountError('client_not_found');
+  const proposal = input.proposalId ? await getProposal(tx, input.proposalId) : null;
+  if (input.proposalId && !proposal) throw new AccountError('proposal_not_found');
+  const quoteId = input.quoteId ?? proposal?.quoteId;
+  const start = quoteId ? await lockedStart(tx, quoteId, input.proposalId) : null;
+  if (!start && proposal && proposal.status !== 'signed')
+    throw new AccountError('proposal_not_signed');
+
+  const { clientId, currency } = start ?? (await clientOf(tx, input));
   const template = await templateFor(tx, input.template);
-  let signed = false;
-  if (input.proposalId) {
-    const [p] = await tx
-      .select({ status: proposals.status })
-      .from(proposals)
-      .where(eq(proposals.id, input.proposalId));
-    signed = p?.status === 'signed';
-  }
-  const [primary] = await tx
-    .select({ id: clientContacts.id })
-    .from(clientContacts)
-    .where(and(eq(clientContacts.clientId, input.clientId), eq(clientContacts.isPrimary, true)));
+  // Only a signed proposal gets this far.
+  const proposalId = start ? start.proposalId : (proposal?.id ?? null);
 
   const id = uuidv7();
   const lead = input.leadMemberId ?? actorId;
@@ -101,14 +313,17 @@ export async function createProject(
     tx.insert(projects).values({
       id,
       workspaceId,
-      clientId: input.clientId,
-      proposalId: input.proposalId ?? null,
+      clientId,
+      proposalId,
+      quoteId: start?.quoteId ?? null,
       name,
       type: input.type ?? 'one_off',
-      budgetMinor: input.budgetMinor ?? null,
-      currency: (input.currency ?? client.currency).toUpperCase(),
+      budgetMinor:
+        input.budgetMinor === undefined ? (start?.budgetMinor ?? null) : input.budgetMinor,
+      currency: currency.toUpperCase(),
       startOn: input.startOn ?? null,
       dueOn: input.dueOn ?? null,
+      scope: start?.scope ?? (proposal && scopeOf(proposal.blocks)),
       leadMemberId: lead,
       templateName: template.name,
       isExample: input.isExample ?? false,
@@ -126,9 +341,16 @@ export async function createProject(
       })),
     ),
   );
+  // After the project: its lead can read the client from then on.
+  const [primary] = await tx
+    .select({ id: clientContacts.id })
+    .from(clientContacts)
+    .where(and(eq(clientContacts.clientId, clientId), eq(clientContacts.isPrimary, true)));
+  const phaseIds = new Map<string, string>();
   for (const [position, phase] of template.phases.entries()) {
     const phaseId = uuidv7();
-    const preApproved = signed && position === 0 && phase.gate !== null;
+    if (!phaseIds.has(phaseKey(phase.name))) phaseIds.set(phaseKey(phase.name), phaseId);
+    const preApproved = proposalId !== null && position === 0 && phase.gate !== null;
     await tx.insert(phases).values({
       id: phaseId,
       workspaceId,
@@ -163,13 +385,23 @@ export async function createProject(
         }),
       );
   }
+  if (start)
+    await createBillingPlan(
+      tx,
+      { id, workspaceId, isExample: input.isExample ?? false, template: template.key },
+      start.quoteId,
+      phaseIds,
+    );
   await tx.insert(activities).values({
     workspaceId,
     subjectType: 'project',
     subjectId: id,
     kind: 'created',
     actorId,
-    meta: { template: template.name },
+    meta: {
+      template: template.name,
+      ...(start ? { quoteId: start.quoteId, quote: start.quoteNumber } : {}),
+    },
   });
   return id;
 }

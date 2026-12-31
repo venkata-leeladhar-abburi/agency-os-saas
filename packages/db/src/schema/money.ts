@@ -1,3 +1,4 @@
+import type { StoredBillingLine } from '@agency-os/core';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -6,6 +7,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -17,7 +19,7 @@ import {
 import { v7 as uuidv7 } from 'uuid';
 import { authUsers, workspaces } from './accounts';
 import { clients } from './clients';
-import { projects } from './projects';
+import { phases, projects } from './projects';
 import { quotes } from './sales-docs';
 
 const id = () =>
@@ -62,6 +64,8 @@ export const paymentMethodEnum = pgEnum('payment_method', [
   'other',
 ]);
 export const reminderKindEnum = pgEnum('reminder_kind', ['before_due', 'on_due', 'after_due']);
+/** When a part of a billing plan is due (core's ScheduleDue). */
+export const billingDueKindEnum = pgEnum('billing_due_kind', ['signing', 'phase', 'date']);
 
 export const invoices = pgTable(
   'invoices',
@@ -73,6 +77,8 @@ export const invoices = pgTable(
       .references(() => clients.id, { onDelete: 'restrict' }),
     projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
     quoteId: uuid('quote_id').references(() => quotes.id, { onDelete: 'set null' }),
+    /** The phase it bills, when it bills a part of the plan that waits for one. */
+    phaseId: uuid('phase_id').references(() => phases.id, { onDelete: 'set null' }),
     /** Given when issued: OSS/26-27/017. Drafts have none. */
     number: text('number'),
     financialYear: text('financial_year'),
@@ -185,4 +191,48 @@ export const reminders = pgTable(
     providerMessageId: text('provider_message_id'),
   },
   (t) => [uniqueIndex('reminders_invoice_day_key').on(t.invoiceId, t.scheduledFor)],
+);
+
+/**
+ * A project's billing plan: the parts of its quote, made with the project and fixed from then on.
+ * Only the invoice a part was billed with changes. Where a part stands is worked out when read
+ * (core's billingState), never stored.
+ */
+export const billingItems = pgTable(
+  'billing_items',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    quoteId: uuid('quote_id')
+      .notNull()
+      .references(() => quotes.id, { onDelete: 'restrict' }),
+    position: integer('position').notNull(),
+    label: text('label').notNull(),
+    /** Basis points of the quote: 5000 = 50%. */
+    percentBp: integer('percent_bp').notNull(),
+    dueKind: billingDueKindEnum('due_kind').notNull(),
+    /** The phase it waits for, by the name agreed on the quote. */
+    phaseName: text('phase_name'),
+    /** That phase on this project; null when the project doesn't have it. */
+    phaseId: uuid('phase_id').references(() => phases.id, { onDelete: 'set null' }),
+    dueOn: date('due_on'),
+    currency: char('currency', { length: 3 }).notNull(),
+    /** With GST: what this part's invoice comes to. */
+    amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
+    /** The invoice's lines, before GST (core's storeBillingLines). */
+    lines: jsonb('lines').$type<StoredBillingLine[]>().notNull(),
+    /** The last invoice made for it. A cancelled one leaves the part free to bill again. */
+    invoiceId: uuid('invoice_id').references(() => invoices.id, { onDelete: 'set null' }),
+    isExample: boolean('is_example').notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('billing_items_position_key').on(t.projectId, t.position),
+    uniqueIndex('billing_items_invoice_key')
+      .on(t.invoiceId)
+      .where(sql`${t.invoiceId} is not null`),
+  ],
 );

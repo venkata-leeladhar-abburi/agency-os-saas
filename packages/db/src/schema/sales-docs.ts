@@ -94,6 +94,8 @@ export const quotes = pgTable(
     igstMinor: minor('igst_minor'),
     roundOffMinor: minor('round_off_minor'),
     totalMinor: minor('total_minor'),
+    /** The parts it is paid in (core's PaymentSchedule; read it with readSchedule); null on old quotes. */
+    paymentSchedule: jsonb('payment_schedule'),
     validUntil: date('valid_until'),
     status: quoteStatusEnum('status').notNull().default('draft'),
     sentAt: timestamp('sent_at', { withTimezone: true }),

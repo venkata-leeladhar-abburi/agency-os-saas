@@ -32,6 +32,8 @@ const OLD_POLICIES = [
   `alter policy phases_select on phases using (can_project(workspace_id, project_id, 'projects.read'))`,
   `alter policy tasks_select on tasks using (can_see_task(workspace_id, project_id, assignee_id))`,
   `alter policy invoices_select on invoices using (can_invoice(workspace_id, project_id, 'invoices.read'))`,
+  // Added with the fast policy (M17); the per-row check it has to agree with.
+  `alter policy billing_items_select on billing_items using (can_invoice(workspace_id, project_id, 'invoices.read'))`,
   `alter policy activities_select on activities using (is_member(workspace_id) and activity_visible(workspace_id, subject_type, subject_id))`,
   `alter policy comments_select on comments using (is_member(workspace_id) and activity_visible(workspace_id, subject_type, subject_id))`,
   `alter policy pipeline_stages_select on pipeline_stages using (is_member(workspace_id))`,
@@ -69,6 +71,7 @@ const TABLES = [
   'tasks',
   'invoices',
   'invoice_items',
+  'billing_items',
   'activities',
   'comments',
   'pipeline_stages',
@@ -172,6 +175,11 @@ beforeAll(async () => {
         s.userId,
       );
       const pb = await createProject(tx, w, { clientId: b, name: 'Example Project B' }, s.userId);
+      // One with a billing plan on each project's team: the lead's, and one the lead isn't on.
+      for (const team of [onTeam, {}]) {
+        const agreed = await createQuote(tx, w, { clientId: a, items: [item] }, s.userId);
+        await createProject(tx, w, { quoteId: agreed, name: 'Example Plan', ...team }, s.userId);
+      }
       await createTask(tx, w, { projectId: pa, title: 'Example task on A' }, s.userId);
       await createTask(
         tx,
@@ -223,6 +231,7 @@ describe('faster read policies', () => {
             (await tx.execute(sql.raw('select 1 from projects'))).length,
             (await tx.execute(sql.raw('select 1 from tasks'))).length,
             (await tx.execute(sql.raw('select 1 from invoices'))).length,
+            (await tx.execute(sql.raw('select 1 from billing_items'))).length,
             (await tx.execute(sql.raw('select 1 from clients'))).length,
           ].join(','),
         ),
