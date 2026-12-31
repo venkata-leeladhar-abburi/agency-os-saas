@@ -101,6 +101,8 @@ export type ProposalContext = {
   quoteId?: string | null;
   scope?: string[];
   phases?: { name: string; clientSignOff: boolean }[];
+  /** The payment terms in words (scheduleTerms); the default terms when there is no schedule. */
+  paymentTerms?: string | null;
 };
 
 /** The "Standard proposal" template, filled from the lead, quote and workspace. */
@@ -129,7 +131,7 @@ export function standardProposal(ctx: ProposalContext): ProposalBlock[] {
     { type: 'scope', heading: 'Scope', included: ctx.scope ?? [], excluded: [] },
     { type: 'timeline', heading: 'Phases and timeline', phases: ctx.phases ?? [] },
     { type: 'price', heading: 'Price', quoteId: ctx.quoteId ?? null },
-    { type: 'text', heading: 'Payment terms', body: DEFAULT_PAYMENT_TERMS },
+    { type: 'text', heading: 'Payment terms', body: ctx.paymentTerms ?? DEFAULT_PAYMENT_TERMS },
     {
       type: 'text',
       heading: 'Terms',

@@ -1,10 +1,14 @@
 import type {
+  BillingLine,
+  BillingState,
   InvoiceLineInput,
   LeadSource,
   LostReason,
+  PaymentSchedule,
   Plan,
   ProposalBlock,
   Role,
+  ScheduleDue,
 } from '@agency-os/core';
 
 /** The records the workspace screens work with. The database rows map onto these. */
@@ -110,6 +114,13 @@ export type Project = {
   template: 'seven_phases' | 'blank';
   /** Index of the phase in progress. */
   phase: number;
+  /** The budget's currency: the quote's when the project came from one, else the client's. */
+  currency: string;
+  /** What it was started from, so nothing is typed twice (M17). */
+  quoteId: string | null;
+  proposalId: string | null;
+  /** What was agreed, copied from the signed proposal or the quote. */
+  scope: { included: string[]; excluded: string[] } | null;
   budgetMinor: bigint;
   usedMinor: bigint;
   startOn: string;
@@ -122,6 +133,26 @@ export type Project = {
   /** Example data: removed with "Remove example data". */
   example?: boolean;
 };
+
+/** One part of a project's billing plan, copied from its quote's payment schedule. */
+export type BillingItem = {
+  id: string;
+  projectId: string;
+  quoteId: string;
+  position: number;
+  label: string;
+  percentBp: number;
+  due: ScheduleDue;
+  currency: string;
+  /** With GST: what this part's invoice comes to. */
+  totalMinor: bigint;
+  lines: BillingLine[];
+  invoiceId: string | null;
+  example?: boolean;
+};
+
+/** A part as the project shows it, with its state worked out (never stored). */
+export type BillingRow = BillingItem & { state: BillingState; invoiceNumber: string | null };
 
 export type PaymentMethod =
   'bank_transfer' | 'upi' | 'card' | 'net_banking' | 'cash' | 'wise' | 'paypal' | 'other';
@@ -139,6 +170,10 @@ export type Invoice = {
   /** Given when the invoice is issued; drafts have none. */
   number: string | null;
   clientId: string;
+  projectId: string | null;
+  quoteId: string | null;
+  /** The part of a project's billing plan it bills; its lines are fixed then. */
+  billingItemId: string | null;
   currency: string;
   issuedOn: string | null;
   dueOn: string;
@@ -333,6 +368,8 @@ export type Quote = {
   validUntil: string;
   lines: InvoiceLineInput[];
   discountMinor: bigint;
+  /** How it's paid, in parts; null on quotes made before schedules. */
+  schedule: PaymentSchedule | null;
   createdAt: string;
   /** Example data: removed with "Remove example data". */
   example?: boolean;
