@@ -2,7 +2,7 @@
 
 import { Checkbox, Card } from '@agency-os/ui';
 import { useActionState } from 'react';
-import { Submit } from '@/components/workspace/form-bits';
+import { keepChoices, Submit } from '@/components/workspace/form-bits';
 import { NOTIFICATION_CATEGORIES, type WorkspaceSettings } from '@/lib/data/types';
 import { EMPTY_FORM } from '@/lib/form-state';
 import { savePrefsAction } from './actions';
@@ -20,7 +20,7 @@ export function NotificationPrefs({
       title="Per category"
       description="Emails go out once email sending is set up; your choices are kept until then."
     >
-      <form action={action} className="grid gap-4">
+      <form action={action} className="grid gap-4" {...keepChoices}>
         <table className="w-full border-collapse text-body">
           <caption className="sr-only">Notification settings</caption>
           <thead>

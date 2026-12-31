@@ -4,7 +4,7 @@ import { CheckCircle } from '@phosphor-icons/react';
 import { DEFAULT_SERVICES } from '@agency-os/core';
 import { Checkbox, Input, Select, Textarea } from '@agency-os/ui';
 import { useActionState } from 'react';
-import { FormMessage, Submit } from '@/components/workspace/form-bits';
+import { FormMessage, keepChoices, Submit } from '@/components/workspace/form-bits';
 import { EMPTY_FORM } from '@/lib/form-state';
 import { BUDGET_RANGES } from '@/lib/forms';
 import { enquiryAction } from './actions';
@@ -29,7 +29,7 @@ export function EnquiryForm({ workspace, formKey }: { workspace: string; formKey
       </div>
     );
   return (
-    <form action={action} className="grid gap-4" noValidate>
+    <form action={action} className="grid gap-4" noValidate {...keepChoices}>
       <h1 className="text-title-md">Tell us about your project</h1>
       <FormMessage state={state} title="Your enquiry wasn’t sent" />
       <Input

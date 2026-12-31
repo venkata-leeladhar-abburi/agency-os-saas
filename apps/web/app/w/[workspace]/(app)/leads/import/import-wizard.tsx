@@ -12,7 +12,7 @@ import {
 import { Alert, Button, buttonVariants, Card, Select } from '@agency-os/ui';
 import Link from 'next/link';
 import { useActionState, useMemo, useRef, useState } from 'react';
-import { Submit } from '@/components/workspace/form-bits';
+import { keepChoices, Submit } from '@/components/workspace/form-bits';
 import { importLeadsAction, type ImportState } from './actions';
 
 const FIELD_LABELS: Record<LeadImportField, string> = {
@@ -170,7 +170,7 @@ export function ImportWizard({ slug }: { slug: string }) {
   const previewFields = LEAD_IMPORT_FIELDS.filter((f) => mapping[f] !== undefined);
 
   return (
-    <form action={action} className="grid gap-4">
+    <form action={action} className="grid gap-4" {...keepChoices}>
       <p className="text-overline-caps text-muted-foreground">
         Step 2 of 2 · Match the columns in {fileName}
       </p>

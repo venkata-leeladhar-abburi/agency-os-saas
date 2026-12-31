@@ -4,7 +4,7 @@ import { LOST_REASON_LABELS, LOST_REASONS } from '@agency-os/core';
 import { Button, Dialog, DialogContent, Input, Select, Textarea } from '@agency-os/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useActionState, useEffect, useRef } from 'react';
-import { Submit } from '@/components/workspace/form-bits';
+import { keepChoices, Submit } from '@/components/workspace/form-bits';
 import { EMPTY_FORM } from '@/lib/form-state';
 import { addNoteAction, markLostAction, setFollowUpAction } from '../actions';
 
@@ -72,7 +72,7 @@ export function LostDialog({ slug, id, name }: { slug: string; id: string; name:
           title={`Why was ${name} lost?`}
           description="The reason helps you see patterns in lost deals."
         >
-          <form action={action} className="grid gap-4" noValidate>
+          <form action={action} className="grid gap-4" noValidate {...keepChoices}>
             <Select
               label="Reason"
               name="reason"

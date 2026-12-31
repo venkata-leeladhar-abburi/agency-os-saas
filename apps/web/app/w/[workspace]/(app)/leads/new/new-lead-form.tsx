@@ -4,7 +4,7 @@ import { DEFAULT_SERVICES, LEAD_SOURCE_LABELS, LEAD_SOURCES } from '@agency-os/c
 import { buttonVariants, Input, Select, Textarea } from '@agency-os/ui';
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { FormMessage, Submit } from '@/components/workspace/form-bits';
+import { FormMessage, keepChoices, Submit } from '@/components/workspace/form-bits';
 import { PlanLimitDialog } from '@/components/workspace/plan-limit';
 import { EMPTY_FORM } from '@/lib/form-state';
 import { createLeadAction } from '../actions';
@@ -14,7 +14,7 @@ export function NewLeadForm({ slug, defaultFollowUp }: { slug: string; defaultFo
   const v = state.values ?? {};
   const e = state.errors ?? {};
   return (
-    <form action={action} className="grid gap-6" noValidate>
+    <form action={action} className="grid gap-6" noValidate {...keepChoices}>
       <FormMessage state={state} title="The lead wasn’t added" />
       <PlanLimitDialog limit={state.limit} slug={slug} />
       <div className="grid gap-4 sm:grid-cols-2">

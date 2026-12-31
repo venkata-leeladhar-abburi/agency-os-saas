@@ -3,7 +3,7 @@
 import { buttonVariants, Input, Select, Textarea } from '@agency-os/ui';
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
-import { FormMessage, Submit } from '@/components/workspace/form-bits';
+import { FormMessage, keepChoices, Submit } from '@/components/workspace/form-bits';
 import { EMPTY_FORM } from '@/lib/form-state';
 import { CLIENT_COUNTRIES } from '@/lib/forms';
 import { createClientAction } from '../actions';
@@ -15,7 +15,7 @@ export function NewClientForm({ slug }: { slug: string }) {
   const [country, setCountry] = useState(v.country ?? 'IN');
   const india = country === 'IN';
   return (
-    <form action={action} className="grid gap-6" noValidate>
+    <form action={action} className="grid gap-6" noValidate {...keepChoices}>
       <FormMessage state={state} title="The client wasn’t added" />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input

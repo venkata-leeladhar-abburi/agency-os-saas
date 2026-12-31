@@ -4,7 +4,7 @@ import { DEFAULT_SERVICES } from '@agency-os/core';
 import { Alert, Card, Checkbox, Input, Textarea } from '@agency-os/ui';
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { FormMessage, Submit } from '@/components/workspace/form-bits';
+import { FormMessage, keepChoices, Submit } from '@/components/workspace/form-bits';
 import type { WorkspaceSettings } from '@/lib/data/types';
 import { EMPTY_FORM } from '@/lib/form-state';
 import { saveSettingsAction } from './actions';
@@ -16,7 +16,7 @@ export function SettingsForm({ slug, settings }: { slug: string; settings: Works
   const value = (key: keyof WorkspaceSettings) => v?.[key] ?? String(settings[key] ?? '');
   const bank = (key: keyof WorkspaceSettings['bank']) => v?.[key] ?? settings.bank[key] ?? '';
   return (
-    <form action={action} className="grid gap-4" noValidate>
+    <form action={action} className="grid gap-4" noValidate {...keepChoices}>
       <FormMessage state={state} title="Settings weren’t saved" />
       {state.done ? (
         <Alert tone="success" title="Settings saved">

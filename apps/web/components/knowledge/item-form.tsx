@@ -4,7 +4,7 @@ import { ROLE_LABELS, ROLES, type Role } from '@agency-os/core';
 import { Alert, Checkbox, Input, Select, Textarea, buttonVariants } from '@agency-os/ui';
 import Link from 'next/link';
 import { useActionState, useState, type ReactNode } from 'react';
-import { FormMessage, Submit } from '@/components/workspace/form-bits';
+import { FormMessage, keepChoices, Submit } from '@/components/workspace/form-bits';
 import {
   folderPath,
   folderTree,
@@ -98,7 +98,7 @@ export function ItemForm({
   const roles = new Set<Role>(item?.roles ?? []);
   const picked = new Set(item?.clientIds ?? []);
   return (
-    <form action={run} className="grid gap-6" noValidate>
+    <form action={run} className="grid gap-6" noValidate {...keepChoices}>
       <FormMessage state={state} title="The item wasn’t saved" />
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
         <Input

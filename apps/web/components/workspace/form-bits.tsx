@@ -2,6 +2,7 @@
 
 import { EnvelopeSimple, PaperPlaneTilt, SealCheck } from '@phosphor-icons/react';
 import { Alert, Button, type ButtonProps } from '@agency-os/ui';
+import type { SyntheticEvent } from 'react';
 import { useFormStatus } from 'react-dom';
 import type { FormState } from '@/lib/form-state';
 
@@ -28,6 +29,19 @@ export function Submit({
     </Button>
   );
 }
+
+/**
+ * For a form with a select, checkbox, radio or switch: `<form {...keepChoices}>`. React resets
+ * a form when its action ends, which puts those back to where they started, so after a failed
+ * save the next one would send something else. Stopped on the way down, because our checkbox
+ * and switch also listen for the reset.
+ */
+export const keepChoices = {
+  onResetCapture(ev: SyntheticEvent) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  },
+};
 
 /** The form-level message, when there is one. */
 export function FormMessage({ state, title }: { state: FormState; title: string }) {

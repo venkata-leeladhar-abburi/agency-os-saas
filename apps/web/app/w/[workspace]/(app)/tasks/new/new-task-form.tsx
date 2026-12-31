@@ -3,7 +3,7 @@
 import { buttonVariants } from '@agency-os/ui';
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { FormMessage, Submit } from '@/components/workspace/form-bits';
+import { FormMessage, keepChoices, Submit } from '@/components/workspace/form-bits';
 import { TaskFields, type ProjectOption } from '@/components/workspace/task-fields';
 import { EMPTY_FORM } from '@/lib/form-state';
 import { createTaskAction } from '../actions';
@@ -21,7 +21,7 @@ export function NewTaskForm({
 }) {
   const [state, action] = useActionState(createTaskAction.bind(null, slug), EMPTY_FORM);
   return (
-    <form action={action} className="grid gap-6" noValidate>
+    <form action={action} className="grid gap-6" noValidate {...keepChoices}>
       <FormMessage state={state} title="The task wasn’t added" />
       <TaskFields
         projects={projects}

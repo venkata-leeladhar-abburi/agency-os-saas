@@ -3,7 +3,7 @@
 import { FolderSimplePlus, PencilSimple } from '@phosphor-icons/react';
 import { Button, Dialog, DialogContent, Input, Select, Textarea } from '@agency-os/ui';
 import { useActionState, useState } from 'react';
-import { FormMessage, Submit } from '@/components/workspace/form-bits';
+import { FormMessage, keepChoices, Submit } from '@/components/workspace/form-bits';
 import { folderPath, folderTree, type KnowledgeFolder } from '@/lib/data/knowledge-types';
 import { EMPTY_FORM, type FormState } from '@/lib/form-state';
 
@@ -43,7 +43,7 @@ export function FolderDialog({
           title={folder ? 'Edit folder' : 'New folder'}
           description="Everyone in the team sees folders; what's in them follows each item's choice."
         >
-          <form action={run} className="grid gap-4" noValidate>
+          <form action={run} className="grid gap-4" noValidate {...keepChoices}>
             <FormMessage state={state} title="The folder wasn’t saved" />
             <Input
               label="Name"

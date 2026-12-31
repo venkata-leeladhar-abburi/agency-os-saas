@@ -3,6 +3,7 @@
 import { workspaceDefaults } from '@agency-os/core';
 import { Alert, Button, Checkbox, Input, Select, Switch } from '@agency-os/ui';
 import { useActionState, useState } from 'react';
+import { keepChoices } from '@/components/workspace/form-bits';
 import { setUpWorkspace, type SetupState } from './actions';
 
 const SERVICES = [
@@ -41,6 +42,7 @@ export function SetupForm() {
     <form
       action={action}
       className="grid gap-6 rounded-xl border border-border bg-card p-6 shadow-xs"
+      {...keepChoices}
     >
       <p className="text-overline-caps text-muted-foreground">
         Step {step} of {last}

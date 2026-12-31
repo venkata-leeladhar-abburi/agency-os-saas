@@ -2,7 +2,7 @@
 
 import { Alert, Checkbox, Input, Textarea } from '@agency-os/ui';
 import { useActionState, useEffect, useRef, useTransition } from 'react';
-import { Submit } from '@/components/workspace/form-bits';
+import { keepChoices, Submit } from '@/components/workspace/form-bits';
 import { TaskFields, type ProjectOption } from '@/components/workspace/task-fields';
 import { EMPTY_FORM, type FormState } from '@/lib/form-state';
 import type { Fields } from '@/lib/forms';
@@ -28,7 +28,7 @@ export function TaskEditForm({
 }) {
   const [state, action] = useActionState(updateTaskAction.bind(null, slug, id), EMPTY_FORM);
   return (
-    <form action={action} className="grid gap-4" noValidate>
+    <form action={action} className="grid gap-4" noValidate {...keepChoices}>
       <TaskFields
         projects={projects}
         people={people}

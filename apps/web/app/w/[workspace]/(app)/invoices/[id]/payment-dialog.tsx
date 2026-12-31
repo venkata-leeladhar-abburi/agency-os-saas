@@ -3,7 +3,7 @@
 import { Money } from '@phosphor-icons/react';
 import { Button, Dialog, DialogContent, Input, Select } from '@agency-os/ui';
 import { useActionState, useState } from 'react';
-import { FormMessage, Submit } from '@/components/workspace/form-bits';
+import { FormMessage, keepChoices, Submit } from '@/components/workspace/form-bits';
 import { EMPTY_FORM } from '@/lib/form-state';
 import { PAYMENT_METHODS } from '@/lib/forms';
 import { recordPaymentAction } from '../actions';
@@ -37,7 +37,7 @@ export function PaymentDialog({
       </Button>
       <Dialog open={open || Boolean(state.errors || state.message)} onOpenChange={setOpen}>
         <DialogContent title={`Record a payment for ${number}`} description={`${dueText} is due.`}>
-          <form action={action} className="grid gap-4 sm:grid-cols-2" noValidate>
+          <form action={action} className="grid gap-4 sm:grid-cols-2" noValidate {...keepChoices}>
             <div className="sm:col-span-2">
               <FormMessage state={state} title="The payment wasn’t recorded" />
             </div>

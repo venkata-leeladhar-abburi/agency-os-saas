@@ -4,7 +4,7 @@ import { Copy } from '@phosphor-icons/react';
 import { ROLE_LABELS, type Role } from '@agency-os/core';
 import { Alert, Button, Dialog, DialogContent, Input, Select } from '@agency-os/ui';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
-import { FormMessage, Submit } from '@/components/workspace/form-bits';
+import { FormMessage, keepChoices, Submit } from '@/components/workspace/form-bits';
 import { PlanLimitDialog } from '@/components/workspace/plan-limit';
 import { EMPTY_FORM } from '@/lib/form-state';
 import {
@@ -59,7 +59,14 @@ export function InviteForm({ slug }: { slug: string }) {
   return (
     <div className="grid gap-3">
       <PlanLimitDialog limit={state.limit} slug={slug} />
-      <form ref={form} action={action} className="flex flex-wrap items-start gap-2" noValidate>
+      <form
+        ref={form}
+        action={action}
+        className="flex flex-wrap items-start gap-2"
+        noValidate
+        // Once the invite is sent the form clears, ready for the next person.
+        {...(state.done ? {} : keepChoices)}
+      >
         <Input
           label="Email"
           name="email"
@@ -99,8 +106,13 @@ export function RoleSelect({
 }) {
   const [state, action] = useActionState(changeRoleAction.bind(null, slug, memberId), EMPTY_FORM);
   const form = useRef<HTMLFormElement>(null);
+  // Refused (the last owner, say): show the role they still have.
+  useEffect(() => {
+    const select = form.current?.elements.namedItem('role');
+    if (state.message && select instanceof HTMLSelectElement) select.value = role;
+  }, [state, role]);
   return (
-    <form ref={form} action={action} className="grid gap-1">
+    <form ref={form} action={action} className="grid gap-1" {...keepChoices}>
       <Select
         aria-label={`Role for ${name}`}
         name="role"
