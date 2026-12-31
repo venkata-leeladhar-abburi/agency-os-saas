@@ -2,7 +2,7 @@
 
 Read this first. It says what Agency OS is, what is built, what isn't, what to build next and how to carry on. It is written so that **any Claude account, on any computer, can continue** with no memory of earlier chats. The repository is the only shared memory: if it isn't written here or in a file this page links to, the next session won't know it.
 
-**Last updated:** 31 Dec 2026 · **Now building:** nothing; M17 is built and in review, M18 Automations is next · **Next gate:** G3 (beta ready)
+**Last updated:** 31 Dec 2026 · **Now building:** nothing; M17 is merged, M18 Automations is next · **Next gate:** G3 (beta ready)
 
 ## The product in five lines
 
@@ -76,7 +76,7 @@ Details for each are in `build-specs.md`.
 
 | Order | Milestone | Status |
 | --- | --- | --- |
-| 1 | **M17** Carry everything forward | **Built**, in review: pull request 39 |
+| 1 | **M17** Carry everything forward | **Built**, merged (pull request 39) |
 | 2 | M18 Automations | Not started |
 | 3 | M19 Retainers and recurring invoices | Not started |
 | 4 | M20 India money: TDS, receipts, credit notes, GST export, UPI QR | Not started |
@@ -100,8 +100,9 @@ Details for each are in `build-specs.md`.
 
 Update this at the end of every session.
 
-- **31 Dec 2026:** the founder told us to start building after planning. The plan is in pull request 37 (`docs/market-teardown-and-plan`). M17 is built on `feat/m17-carry-forward`, branched from it, with tests in both modes and a browser run on phone and desktop. It also carries the dependency fixes of pull request 38. The founder asked to stop after M17's pull request: **ask before starting M18.**
-- **Before M17 works on the hosted dev database:** apply migrations 0030 and 0031 (the "Migrate database" workflow).
+- **31 Dec 2026:** the founder told us to start building after planning. The plan (pull request 37), M17 (39) and the dependency fixes (38) are merged into `main`. M17 has tests in both modes and a browser run on phone and desktop. The founder asked to stop after M17's pull request: **ask before starting M18.**
+- **The hosted database is not reachable (31 Dec 2026).** The Supabase project's address no longer exists, so it is paused or deleted, and the live site's `/api/health` answers 503. The founder needs to open Supabase and restore it, or create a new project and update the keys.
+- **Then, before M17 works there:** apply migrations 0030 and 0031 (the "Migrate database" workflow).
 - **Found on the way, not fixed:** text copied out of our PDFs loses letters in "ff", "fi" and "fl".
 
 ## Things that will catch you out
