@@ -13,6 +13,7 @@ export * from './csv';
 export * from './leads';
 export * from './lead-import';
 export * from './sales-docs';
+export * from './payment-schedule';
 export * from './phases';
 export * from './colour';
 export * from './reminders';

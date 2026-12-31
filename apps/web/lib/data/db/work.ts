@@ -102,6 +102,15 @@ function currentPhase(p: DbProject): number {
   return index === -1 ? Math.max(p.phases.length - 1, 0) : index;
 }
 
+/** The agreed scope as stored; null when the project didn't start from a quote. */
+function scopeOf(value: unknown): Project['scope'] {
+  if (typeof value !== 'object' || value === null) return null;
+  const { included, excluded } = value as Record<string, unknown>;
+  const list = (x: unknown) =>
+    Array.isArray(x) ? x.filter((i): i is string => typeof i === 'string') : [];
+  return { included: list(included), excluded: list(excluded) };
+}
+
 function projectFromDb(p: DbProject, client: DbClient, people: Members): Project {
   const contactName = (id: string | null) =>
     client.contacts.find((c) => c.id === id)?.name ?? client.contacts[0]?.name ?? client.name;
@@ -130,6 +139,10 @@ function projectFromDb(p: DbProject, client: DbClient, people: Members): Project
     lead: people.name(p.leadMemberId),
     template: p.templateName === SEVEN_PHASES.name ? 'seven_phases' : 'blank',
     phase: index,
+    currency: p.currency,
+    quoteId: p.quoteId,
+    proposalId: p.proposalId,
+    scope: scopeOf(p.scope),
     budgetMinor: p.budgetMinor ?? 0n,
     // Time and costs against the budget come later; nothing is counted as used yet.
     usedMinor: 0n,
@@ -235,6 +248,11 @@ export async function createProjectFor(ctx: WorkspaceCtx, input: ProjectInput): 
         name: input.name,
         template: input.template,
         budgetMinor: input.budgetMinor,
+        // Started from a quote, the currency, scope and billing plan come from it. Otherwise the
+        // form asks for the budget in rupees.
+        ...(input.quoteId || input.proposalId
+          ? { quoteId: input.quoteId, proposalId: input.proposalId }
+          : { currency: 'INR' }),
         startOn: input.startOn,
         dueOn: input.dueOn,
         leadMemberId: people.idOf(input.lead) ?? ctx.session.userId,

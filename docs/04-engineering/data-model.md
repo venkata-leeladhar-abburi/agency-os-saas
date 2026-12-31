@@ -101,7 +101,7 @@ Shapes to start from; each milestone's pull request settles the details. Every t
 
 | Milestone | Tables and columns | Notes |
 | --- | --- | --- |
-| M17 | `quotes.payment_schedule`, `projects.quote_id`, `projects.scope`, `billing_items`, `invoices.phase_id` | Exact shapes in `../00-plan/build-specs.md`. The last part takes the rounding, so parts always add up to the total |
+| M17 (built) | `quotes.payment_schedule`, `projects.quote_id`, `projects.scope`, `billing_items` (`project_id`, `quote_id`, `position`, `label`, `percent_bp`, `due_kind`, `phase_name`, `phase_id`, `due_on`, `currency`, `amount_minor`, `lines`, `invoice_id`), `invoices.phase_id` | Migrations 0030 and 0031. Parts always add up to the quote (D-079); one live project per quote and one live invoice per part (D-081). A part's state is worked out, never stored |
 | M18 | `events`, `automation_settings`, `automation_runs` | `../02-product/automations.md`; unique on (`workspace_id`, `automation`, `event_id`) |
 | M19 | `retainers` (`client_id`, `project_id`, `amount_minor`, `billing_day`, `starts_on`, `ends_on`, `paused_at`), `retainer_periods` | One period, one invoice; day 31 bills on the month's last day |
 | M20 | `payments.tds_minor`, `tds_certificates`, `payment_claims`, `credit_notes`, `credit_note_items` | Settled = received + TDS + credit. Credit notes have their own series |

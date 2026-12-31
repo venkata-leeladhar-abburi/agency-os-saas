@@ -2,6 +2,7 @@
 // (TEST_DATABASE_URL): the agency's pages as a member with RLS, and the public link as the
 // server runs it, so a proposal goes from quote to signature the way it will in production.
 import { randomBytes } from 'node:crypto';
+import { DEFAULT_SCHEDULE, type PaymentSchedule } from '@agency-os/core';
 import { createLead, createWorkspace, getLead, proposalLinkToken, withUser } from '@agency-os/db';
 import type { Session } from '@agency-os/db';
 import { createTestDb, type TestDb } from '@agency-os/db/testing';
@@ -39,7 +40,7 @@ const line = {
   rateMinor: 10_000_000n,
   taxRateBp: 1800,
 };
-const quoteInput = (leadId: string) => ({
+const quoteInput = (leadId: string, schedule: PaymentSchedule = DEFAULT_SCHEDULE) => ({
   leadId,
   clientId: null,
   country: 'IN',
@@ -48,6 +49,7 @@ const quoteInput = (leadId: string) => ({
   validUntil: '2026-11-30',
   lines: [line],
   discountMinor: 0n,
+  schedule,
 });
 
 run('quotes and proposals on the database', () => {
@@ -114,6 +116,7 @@ run('quotes and proposals on the database', () => {
       country: 'IN',
       stateCode: '37',
       validUntil: '2026-11-30',
+      schedule: DEFAULT_SCHEDULE,
     });
     expect(found.totals).toMatchObject({ treatment: 'intra' });
     expect(found.totals.total.amountMinor).toBe(11_800_000n);
@@ -123,6 +126,11 @@ run('quotes and proposals on the database', () => {
   it('makes one proposal per quote, edits it, and sends it with a link to copy again', async () => {
     proposal = await createProposalFor(ctx, quote);
     expect(await createProposalFor(ctx, quote)).toBe(proposal);
+    // The payment terms start from the schedule.
+    const started = (await proposalDetail(ctx, proposal))!.proposal.blocks;
+    expect(started.find((b) => b.type === 'text' && b.heading === 'Payment terms')).toMatchObject({
+      body: expect.stringContaining('50% on signing, 50% when Build is approved.'),
+    });
     await saveProposalTextFor(ctx, proposal, {
       about: 'Example agency in Visakhapatnam',
       goals: ['Launch before Diwali'],
@@ -165,6 +173,7 @@ run('quotes and proposals on the database', () => {
     const preview = (await proposalForLink(token, false))!;
     expect(preview).toMatchObject({ status: 'sent', workspace: 'One Stop Solutions' });
     expect(preview.settings.gstin).toBe('37ABCDE1234F1ZZ');
+    expect(preview.quote.schedule).toEqual(DEFAULT_SCHEDULE);
     const seen = (await proposalForLink(token, true, { ip: '203.0.113.7' }))!;
     expect(seen.status).toBe('viewed');
     expect(seen.proposal.views).toBe(1);
@@ -197,6 +206,35 @@ run('quotes and proposals on the database', () => {
     const won = await withUser(t.db, ctx.session, (tx) => getLead(tx, lead));
     expect(won!.convertedClientId).not.toBeNull();
     expect((await quoteDetail(ctx, quote))!.quote.clientId).toBe(won!.convertedClientId);
+  });
+
+  it('refuses a schedule that doesn’t add up or has a part that comes to nothing', async () => {
+    const [half] = DEFAULT_SCHEDULE;
+    await expect(createQuoteFor(ctx, quoteInput(lead, [half!]))).rejects.toMatchObject({
+      code: 'schedule_invalid',
+    });
+    const tiny = { ...quoteInput(lead), lines: [{ ...line, rateMinor: 50n }] };
+    await expect(createQuoteFor(ctx, tiny)).rejects.toMatchObject({ code: 'schedule_part_empty' });
+  });
+
+  it('signs a proposal whose quote was made before schedules', async () => {
+    const older = await withUser(t.db, ctx.session, (tx) =>
+      createLead(
+        tx,
+        ctx.workspaceId,
+        { name: 'Example Asha Rao', email: 'asha@older.example' },
+        ctx.session.userId,
+      ),
+    );
+    const q = await createQuoteFor(ctx, quoteInput(older));
+    await t.admin`update quotes set payment_schedule = null where id = ${q}`;
+    expect((await quoteDetail(ctx, q))!.quote.schedule).toBeNull();
+    const p = await createProposalFor(ctx, q);
+    await sendProposalFor(ctx, p, 'asha@older.example');
+    const token = proposalLinkToken(SECRET, p);
+    const { code } = await signingCodeFor(token);
+    await signFor(token, { name: 'Example Asha Rao', code, ip: '203.0.113.7' });
+    expect((await proposalDetail(ctx, p))!.status).toBe('accepted');
   });
 
   it('can be declined, once', async () => {

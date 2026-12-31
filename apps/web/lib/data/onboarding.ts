@@ -70,11 +70,19 @@ export async function removeExampleData(slug?: string): Promise<RemoveResult> {
     leads: new Set<string>(),
     quotes: new Set<string>(),
   };
-  for (const i of s.invoices) if (!i.example) own.clients.add(i.clientId);
+  for (const i of s.invoices) {
+    if (i.example) continue;
+    own.clients.add(i.clientId);
+    if (i.projectId) own.projects.add(i.projectId);
+    if (i.quoteId) own.quotes.add(i.quoteId);
+  }
   for (const p of s.projects) if (!p.example) own.clients.add(p.clientId);
   for (const t of s.tasks) if (!t.example) own.projects.add(t.projectId);
   for (const m of s.messages) if (!m.example) own.projects.add(m.projectId);
   for (const p of s.proposals) if (!p.example) own.quotes.add(p.quoteId);
+  // A project that stays keeps the quote it came from.
+  for (const p of s.projects)
+    if (p.quoteId && (!p.example || own.projects.has(p.id))) own.quotes.add(p.quoteId);
   for (const q of s.quotes) {
     if (q.example && !own.quotes.has(q.id)) continue;
     if (q.leadId) own.leads.add(q.leadId);
@@ -103,6 +111,12 @@ export async function removeExampleData(slug?: string): Promise<RemoveResult> {
   s.leads = sweep(s.leads, own.leads, (l) => `the lead ${l.company ?? l.name}`);
   s.clients = sweep(s.clients, own.clients, (c) => `the client ${c.name}`);
   s.projects = sweep(s.projects, own.projects, (p) => `the project ${p.name}`);
+  // A billing plan goes with its project, so it isn't named separately.
+  s.billingItems = s.billingItems.filter((b) => {
+    const stays = s.projects.some((p) => p.id === b.projectId);
+    if (!stays) removed += 1;
+    return stays;
+  });
   s.quotes = sweep(s.quotes, own.quotes, (q) => `the quote ${q.number}`);
   s.invoices = sweep(s.invoices, null, () => '');
   s.tasks = sweep(s.tasks, null, () => '');

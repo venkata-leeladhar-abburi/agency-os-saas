@@ -28,7 +28,7 @@ export default async function PublicProposalPage({
   if (!lookup) notFound();
   if ('blocked' in lookup) return <TooManyTries />;
   const found = lookup.found;
-  const { proposal: p, totals, status, workspace, brand } = found;
+  const { proposal: p, quote, totals, status, workspace, brand } = found;
   const open = status === 'sent' || status === 'viewed';
 
   return (
@@ -81,6 +81,7 @@ export default async function PublicProposalPage({
             logoUrl={brand.logoUrl}
             validUntil={p.validUntil}
             totals={totals}
+            schedule={quote.schedule}
             forClient
             signSlot={
               open && preview !== '1' ? <SignPanel token={token} email={p.email ?? ''} /> : null

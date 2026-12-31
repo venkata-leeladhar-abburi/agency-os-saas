@@ -23,9 +23,10 @@ export function InvoicePdf({ invoice, client, totals, state, settings, brand }: 
   const type = invoice.number ? DOCUMENT_TYPE_LABELS[totals.documentType] : 'Draft invoice';
   const india = client.country === 'IN';
   const fmt = (m: bigint) => formatMoney(m, invoice.currency);
-  const tags = [invoice.example ? 'Example' : null, state.status === 'paid' ? 'Paid' : null].filter(
-    (t): t is string => Boolean(t),
-  );
+  const tags = [
+    invoice.example ? 'Example' : null,
+    invoice.cancelled ? 'Cancelled' : state.status === 'paid' ? 'Paid' : null,
+  ].filter((t): t is string => Boolean(t));
   const placeOfSupply = india
     ? stateLabel(client.stateCode ?? settings.stateCode ?? '')
     : `Outside India (${client.country})`;
@@ -68,6 +69,11 @@ export function InvoicePdf({ invoice, client, totals, state, settings, brand }: 
             ...(settings.gstin ? ([['Reverse charge', 'No']] as [string, string][]) : []),
           ]}
         />
+        {invoice.cancelled ? (
+          <Text style={[s.box, s.medium, { marginBottom: 14 }]}>
+            This invoice was cancelled. It keeps its number, and nothing is owed on it.
+          </Text>
+        ) : null}
         <PdfLines s={s} c={c} totals={totals} />
         {totals.currency !== 'INR' && invoice.exchangeRate ? (
           <Text style={[s.box, { marginTop: 10 }]}>
@@ -113,7 +119,7 @@ export function InvoicePdf({ invoice, client, totals, state, settings, brand }: 
 
         <View style={[s.between, { marginTop: 22, alignItems: 'flex-end' }]} wrap={false}>
           <View style={{ width: '55%', gap: 1 }}>
-            {bank.accountNumber ? (
+            {bank.accountNumber && !invoice.cancelled ? (
               <>
                 <Text style={s.heading}>Pay by bank transfer</Text>
                 <Text>{bank.accountName}</Text>

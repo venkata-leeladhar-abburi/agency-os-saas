@@ -1,13 +1,20 @@
 import {
   calculateQuote,
+  checkSchedule,
+  emptyParts,
   financialYear,
   formatDate,
   formatQuoteNumber,
   isEmail,
   PROPOSAL_VALIDITY_DAYS,
+  readSchedule,
+  scheduleTerms,
+  SEVEN_PHASES,
+  splitQuote,
   standardProposal,
   zonedTime,
   type InvoiceTotals,
+  type PaymentSchedule,
   type PlaceOfSupply,
   type ProposalBlock,
 } from '@agency-os/core';
@@ -57,6 +64,8 @@ export type QuoteOptions = {
   hasLut?: boolean;
   roundOff?: boolean;
   discountMinor?: bigint;
+  /** The parts it is paid in, by percent; null for none. */
+  paymentSchedule?: PaymentSchedule | null;
 };
 
 const DAY = 86_400_000;
@@ -157,6 +166,45 @@ async function writeTotals(tx: Tx, quote: Quote, items: QuoteItemInput[]) {
   return totals;
 }
 
+/** A schedule as stored: valid, tidied, and nothing but its own fields. */
+function scheduleToStore(schedule: PaymentSchedule | null): PaymentSchedule | null {
+  if (!schedule) return null;
+  const errors = checkSchedule(schedule);
+  if (errors) {
+    const part = Object.values(errors.parts)[0];
+    throw new AccountError(
+      'schedule_invalid',
+      errors.schedule ?? part?.label ?? part?.percent ?? part?.phase ?? part?.date,
+    );
+  }
+  return schedule.map(({ label, percentBp, due }) => ({
+    label: label.trim(),
+    percentBp,
+    due:
+      due.kind === 'phase'
+        ? { kind: due.kind, phase: due.phase.trim() }
+        : due.kind === 'date'
+          ? { kind: due.kind, on: due.on }
+          : { kind: due.kind },
+  }));
+}
+
+/** Refuses a schedule this quote can't be billed by: a rounded total, or a part worth nothing. */
+function checkParts(totals: InvoiceTotals, schedule: PaymentSchedule | null) {
+  if (!schedule) return;
+  if (totals.roundOff.amountMinor !== 0n)
+    throw new AccountError(
+      'schedule_invalid',
+      'A rounded total can’t be split into parts. Turn off rounding.',
+    );
+  const [empty] = emptyParts(splitQuote(totals, schedule));
+  if (empty !== undefined)
+    throw new AccountError(
+      'schedule_part_empty',
+      `“${schedule[empty]!.label}” comes to nothing. Raise its percent or remove it.`,
+    );
+}
+
 /**
  * A quote for a lead or a client, numbered OSS/Q26-27/001. Currency and place of supply come
  * from the client (or the lead and the workspace); GST comes from packages/core.
@@ -176,6 +224,7 @@ export async function createQuote(
   now = new Date(),
 ): Promise<string> {
   const ws = await workspaceTax(tx, workspaceId);
+  const paymentSchedule = scheduleToStore(input.paymentSchedule ?? null);
   let currency = input.currency;
   let place: { code: string | null; country: string | null } = {
     code: ws.stateCode,
@@ -225,13 +274,14 @@ export async function createQuote(
         hasLut: input.hasLut ?? lutValidOn(ws, now),
         roundOff: input.roundOff ?? false,
         discountMinor: input.discountMinor ?? 0n,
+        paymentSchedule,
         validUntil:
           input.validUntil ?? dateOnly(new Date(now.getTime() + PROPOSAL_VALIDITY_DAYS * DAY)),
         createdBy: actorId,
       })
       .returning(),
   );
-  await writeTotals(tx, quote!, input.items);
+  checkParts(await writeTotals(tx, quote!, input.items), paymentSchedule);
   if (input.leadId)
     await logActivity(tx, {
       workspaceId,
@@ -277,7 +327,7 @@ export function proposalLinkToken(secret: string, proposalId: string): string {
   return linkToken(secret, 'proposal', proposalId, 1);
 }
 
-/** Replaces a draft quote's items and options and recalculates. */
+/** Replaces a draft quote's items and options and recalculates. Its schedule stays unless given. */
 export async function updateQuote(
   tx: Tx,
   quoteId: string,
@@ -286,26 +336,30 @@ export async function updateQuote(
   const [current] = await tx.select().from(quotes).where(eq(quotes.id, quoteId));
   if (!current) throw new AccountError('quote_not_found');
   if (current.status !== 'draft') throw new AccountError('quote_locked');
-  const [quote] = await call(() =>
-    tx
-      .update(quotes)
-      .set({
-        ...(input.title !== undefined ? { title: input.title } : {}),
-        ...(input.currency ? { currency: input.currency.toUpperCase() } : {}),
-        ...(input.placeOfSupplyCode !== undefined
-          ? {
-              placeOfSupplyCode: input.placeOfSupplyCode,
-              exportCountry: input.placeOfSupplyCode ? null : (input.exportCountry ?? null),
-            }
-          : {}),
-        ...(input.hasLut !== undefined ? { hasLut: input.hasLut } : {}),
-        ...(input.roundOff !== undefined ? { roundOff: input.roundOff } : {}),
-        ...(input.discountMinor !== undefined ? { discountMinor: input.discountMinor } : {}),
-      })
-      .where(eq(quotes.id, quoteId))
-      .returning(),
-  );
-  return writeTotals(tx, quote!, input.items);
+  const paymentSchedule =
+    input.paymentSchedule === undefined ? undefined : scheduleToStore(input.paymentSchedule);
+  const changes = {
+    ...(input.title !== undefined ? { title: input.title } : {}),
+    ...(input.currency ? { currency: input.currency.toUpperCase() } : {}),
+    ...(input.placeOfSupplyCode !== undefined
+      ? {
+          placeOfSupplyCode: input.placeOfSupplyCode,
+          exportCountry: input.placeOfSupplyCode ? null : (input.exportCountry ?? null),
+        }
+      : {}),
+    ...(input.hasLut !== undefined ? { hasLut: input.hasLut } : {}),
+    ...(input.roundOff !== undefined ? { roundOff: input.roundOff } : {}),
+    ...(input.discountMinor !== undefined ? { discountMinor: input.discountMinor } : {}),
+    ...(paymentSchedule !== undefined ? { paymentSchedule } : {}),
+  };
+  const quote = Object.keys(changes).length
+    ? (
+        await call(() => tx.update(quotes).set(changes).where(eq(quotes.id, quoteId)).returning())
+      )[0]!
+    : current;
+  const totals = await writeTotals(tx, quote, input.items);
+  checkParts(totals, readSchedule(quote.paymentSchedule));
+  return totals;
 }
 
 export async function getQuote(tx: Tx, quoteId: string) {
@@ -432,12 +486,18 @@ export async function createProposal(
     .select({ name: profiles.fullName })
     .from(profiles)
     .where(eq(profiles.id, actorId));
+  const schedule = readSchedule(quote?.paymentSchedule);
   const blocks = standardProposal({
     clientName,
     date: formatDate(now, { locale: ws.locale, timeZone: ws.timeZone }),
     preparedBy: me?.name ?? ws.name,
     quoteId: quote?.id ?? null,
     scope: quote?.items.map((i) => i.description) ?? [],
+    phases: SEVEN_PHASES.phases.map((p) => ({
+      name: p.name,
+      clientSignOff: p.gate?.approver === 'client',
+    })),
+    paymentTerms: schedule && scheduleTerms(schedule, ws.paymentTermsDays),
   });
   const id = uuidv7();
   await call(() =>
@@ -507,7 +567,11 @@ export async function updateProposal(
   if (rows.length === 0) throw new AccountError('proposal_not_found');
 }
 
-/** What the client sees and signs: the blocks and the quote as numbers, never internal notes. */
+/**
+ * What the client sees and signs: the blocks and the quote as numbers, never internal notes.
+ * Signing checks its hash, so a key added here must be left out when it has no value: a proposal
+ * sent before the key existed would no longer match, and could not be signed.
+ */
 async function snapshot(tx: Tx, proposal: Proposal) {
   const quote = proposal.quoteId ? await getQuote(tx, proposal.quoteId) : null;
   return {
@@ -533,6 +597,7 @@ async function snapshot(tx: Tx, proposal: Proposal) {
       roundOffMinor: quote.roundOffMinor,
       totalMinor: quote.totalMinor,
       validUntil: quote.validUntil,
+      ...(quote.paymentSchedule ? { paymentSchedule: quote.paymentSchedule } : {}),
     },
   };
 }

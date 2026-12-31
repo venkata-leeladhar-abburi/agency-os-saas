@@ -14,6 +14,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'plan.changed': 'Changed the plan',
   'settings.saved': 'Changed workspace settings',
   'branding.saved': 'Changed the branding',
+  'invoice.drafted': 'Drafted an invoice from a billing plan',
   'invoice.issued': 'Issued an invoice',
   'invoice.link_replaced': 'Made a new pay link',
   'payment.recorded': 'Recorded a payment',

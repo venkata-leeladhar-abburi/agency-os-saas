@@ -1,11 +1,11 @@
-import { formatDate, formatMoney, minorDigits } from '@agency-os/core';
+import { formatDate, formatMoney, formatPercentBp, minorDigits } from '@agency-os/core';
 import { DownloadSimple } from '@phosphor-icons/react/dist/ssr';
 import { Alert, Badge, buttonVariants, Card, InvoiceSummary, type BadgeProps } from '@agency-os/ui';
 import type { ReminderState } from '@agency-os/core';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Submit } from '@/components/workspace/form-bits';
-import { getInvoice } from '@/lib/data';
+import { getInvoice, invoiceRights } from '@/lib/data';
 import { PAYMENT_METHODS } from '@/lib/forms';
 import {
   DOCUMENT_TYPE_LABELS,
@@ -17,6 +17,7 @@ import {
 import { emailReady } from '@/lib/email';
 import { siteOrigin } from '@/lib/origin';
 import { issueInvoiceAction, newPayLinkAction } from '../actions';
+import { CancelInvoice } from './cancel-invoice';
 import { PaymentDialog } from './payment-dialog';
 import { RemindersSwitch, ShareLink } from './reminders';
 
@@ -52,7 +53,12 @@ export default async function InvoicePage({
   const { workspace, id } = await params;
   const found = await getInvoice(id, workspace);
   if (!found) notFound();
-  const { invoice, client, totals, state, settings, reminders } = found;
+  const { invoice, client, totals, state, settings, reminders, project, part } = found;
+  const { cancelled } = invoice;
+  const rights = await invoiceRights(workspace);
+  const canCancel = invoice.number
+    ? rights.write && !cancelled && invoice.payments.length === 0
+    : rights.delete;
   const payUrl = `${await siteOrigin()}/pay/${invoice.payToken}`;
   const nextReminder = reminders?.find((r) => r.state === 'due' || r.state === 'scheduled');
   const isExport = totals.treatment === 'export_lut' || client.country !== 'IN';
@@ -70,8 +76,29 @@ export default async function InvoicePage({
             {invoice.issuedOn ? ` · issued ${formatDate(invoice.issuedOn)}` : ''} · due{' '}
             {formatDate(invoice.dueOn)}
           </p>
+          {project ? (
+            <p className="text-body text-muted-foreground">
+              For <Link href={`/w/${workspace}/projects/${project.id}`}>{project.name}</Link>
+              {part ? (
+                <>
+                  {' · '}
+                  <Link href={`/w/${workspace}/projects/${project.id}#billing`}>
+                    {part.label}, {formatPercentBp(part.percentBp)}
+                  </Link>
+                </>
+              ) : null}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
+          {canCancel ? (
+            <CancelInvoice
+              slug={workspace}
+              id={invoice.id}
+              number={invoice.number}
+              part={part?.label ?? null}
+            />
+          ) : null}
           <a
             href={`/w/${workspace}/invoices/${invoice.id}/pdf`}
             download
@@ -102,6 +129,11 @@ export default async function InvoicePage({
           {nextReminder
             ? `The next reminder is due ${formatDate(nextReminder.on)}. You can also send the pay link on WhatsApp below.`
             : 'No more reminders are scheduled. Send the pay link on WhatsApp below.'}
+        </Alert>
+      ) : null}
+      {cancelled ? (
+        <Alert tone="info" title="This invoice was cancelled">
+          It keeps its number, and nothing is owed on it.
         </Alert>
       ) : null}
       {!invoice.number ? (
@@ -144,7 +176,7 @@ export default async function InvoicePage({
           </ul>
         </Card>
       </div>
-      {invoice.number && reminders ? (
+      {invoice.number && reminders && !cancelled ? (
         <div className="grid gap-4 xl:grid-cols-2">
           <Card
             title="Reminders"

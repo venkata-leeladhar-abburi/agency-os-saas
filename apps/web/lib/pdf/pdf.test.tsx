@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getInvoice, settings } from '../data';
+import { cancelInvoice, getInvoice, settings } from '../data';
 import { resetExampleStore } from '../data/example-store';
 import { portalInvoice } from '../data/portal';
 import { acceptProposal, getProposal, getQuote, proposalHash, startSigning } from '../data/sales';
@@ -51,6 +51,26 @@ describe('PDFs', () => {
     expect(res.headers.get('cache-control')).toBe('private, no-store');
   });
 
+  it('says when an invoice was cancelled, and stops asking for payment', async () => {
+    const id = 'inv-15';
+    const words = async () => {
+      const found = (await getInvoice(id))!;
+      const props = { ...found, brand: pdfBrand(found.settings) };
+      expect((await render(<InvoicePdf {...props} />)).pages).toBe(1);
+      return JSON.stringify(InvoicePdf(props), (_, v: unknown) =>
+        typeof v === 'bigint' ? String(v) : v,
+      );
+    };
+    const before = await words();
+    expect(before).toContain('Pay by bank transfer');
+    expect(before).not.toContain('Cancelled');
+    await cancelInvoice(id);
+    const after = await words();
+    expect(after).toContain('"Cancelled"');
+    expect(after).toContain('This invoice was cancelled.');
+    expect(after).not.toContain('Pay by bank transfer');
+  });
+
   it('renders a draft invoice and a quote', async () => {
     const draft = (await getInvoice('inv-draft'))!;
     expect((await render(<InvoicePdf {...draft} brand={pdfBrand(draft.settings)} />)).head).toBe(
@@ -58,13 +78,20 @@ describe('PDFs', () => {
     );
     const q = (await getQuote('q-northwind'))!;
     const s = await settings();
-    expect(
-      (
-        await render(
-          <QuotePdf quote={q.quote} totals={q.totals} settings={s} brand={pdfBrand(s)} />,
-        )
-      ).pages,
-    ).toBe(1);
+    // With its payment schedule, and without one as on older quotes.
+    for (const schedule of [q.quote.schedule, null])
+      expect(
+        (
+          await render(
+            <QuotePdf
+              quote={{ ...q.quote, schedule }}
+              totals={q.totals}
+              settings={s}
+              brand={pdfBrand(s)}
+            />,
+          )
+        ).pages,
+      ).toBe(1);
   });
 
   it('adds the signing record page once a proposal is signed', async () => {
@@ -108,7 +135,7 @@ describe('PDFs', () => {
 });
 
 describe('proposalHash', () => {
-  it('changes when the price or the text changes', async () => {
+  it('changes when the price, the text or the payment schedule changes', async () => {
     const f = (await getProposal('p-northwind'))!;
     const hash = proposalHash(f.proposal, f.quote);
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
@@ -116,5 +143,6 @@ describe('proposalHash', () => {
     const cheaper = { ...f.quote, discountMinor: f.quote.discountMinor + 100n };
     expect(proposalHash(f.proposal, cheaper)).not.toBe(hash);
     expect(proposalHash({ ...f.proposal, title: 'Other' }, f.quote)).not.toBe(hash);
+    expect(proposalHash(f.proposal, { ...f.quote, schedule: null })).not.toBe(hash);
   });
 });

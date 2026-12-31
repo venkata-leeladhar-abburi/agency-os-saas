@@ -2,9 +2,11 @@
 // pay link and the client portal's view. Tax comes from packages/core; what can't change once
 // issued is enforced by the database (migrations/0015_money_rls.sql).
 import {
+  billingInvoiceLines,
   calculateInvoice,
   financialYear,
   formatInvoiceNumber,
+  readBillingLines,
   reminderSchedule,
   reminderStates,
   remindersToSend,
@@ -12,22 +14,27 @@ import {
   type PlaceOfSupply,
   type ReminderView,
 } from '@agency-os/core';
-import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { AccountError, call } from './accounts';
 import { withService, type Db, type Tx } from './client';
 import { queueEmails, queueEventEmails } from './email';
 import { getClient } from './clients';
+import { isUuid } from './exists';
 import { checkPlanLimit, notify } from './platform';
 import { workspaceSettings } from './settings';
 import {
   auditLog,
+  billingItems,
   clientContacts,
   clients,
+  gates,
   invoiceItems,
   invoices,
   memberships,
   payments,
+  phases,
+  projects,
   reminders,
   workspaces,
 } from './schema';
@@ -51,6 +58,8 @@ export type InvoiceInput = {
   clientId: string;
   projectId?: string | null;
   quoteId?: string | null;
+  /** A phase of the project it bills. */
+  phaseId?: string | null;
   /** Defaults to the client's currency. */
   currency?: string;
   /** Base currency per unit of the invoice currency, for invoices in another currency. */
@@ -218,6 +227,7 @@ export async function createInvoice(
         clientId: c.id,
         projectId: input.projectId ?? null,
         quoteId: input.quoteId ?? null,
+        phaseId: input.phaseId ?? null,
         // Worked out from the lines just below.
         type: 'tax_invoice',
         currency,
@@ -241,15 +251,46 @@ export async function createInvoice(
   return id;
 }
 
-/** Replaces a draft's items and options and recalculates. */
+/** The lines a part of a billing plan is invoiced with: "Website design (Advance, 50%)". */
+function itemsOfPart(part: Pick<BillingItem, 'lines' | 'label' | 'percentBp'>): InvoiceItemInput[] {
+  return billingInvoiceLines(readBillingLines(part.lines), part).map(({ sac, ...line }) => ({
+    ...line,
+    sacCode: sac ?? null,
+  }));
+}
+
+/** Whether two sets of lines say and come to the same. */
+function sameItems(a: InvoiceItemInput[], b: InvoiceItemInput[]) {
+  const plain = (items: InvoiceItemInput[]) =>
+    JSON.stringify(
+      items.map((i) => [
+        i.description.trim(),
+        i.sacCode || null,
+        Number(i.quantity),
+        i.rateMinor.toString(),
+        (i.discountMinor ?? 0n).toString(),
+        i.taxRateBp,
+      ]),
+    );
+  return plain(a) === plain(b);
+}
+
+/**
+ * Replaces a draft's items and options and recalculates. The lines of an invoice that bills a part
+ * of a project's plan are fixed: leave them out, or pass the same ones.
+ */
 export async function updateInvoice(
   tx: Tx,
   invoiceId: string,
-  input: Partial<Omit<InvoiceInput, 'clientId'>> & { items: InvoiceItemInput[] },
+  input: Partial<Omit<InvoiceInput, 'clientId'>>,
 ) {
   const [current] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId));
   if (!current) throw new AccountError('invoice_not_found');
   if (current.status !== 'draft') throw new AccountError('invoice_locked');
+  const [part] = await tx.select().from(billingItems).where(eq(billingItems.invoiceId, invoiceId));
+  const fixed = part && itemsOfPart(part);
+  if (fixed && ((input.items && !sameItems(input.items, fixed)) || input.roundOff))
+    throw new AccountError('invoice_lines_fixed');
   const changes = {
     ...(input.dueOn ? { dueOn: input.dueOn } : {}),
     ...(input.exchangeRate !== undefined ? { exchangeRate: input.exchangeRate } : {}),
@@ -264,7 +305,117 @@ export async function updateInvoice(
         )
       )[0]!
     : current;
-  return writeItems(tx, invoice, input.items);
+  return writeItems(tx, invoice, fixed ?? input.items ?? []);
+}
+
+// ---- Billing a project's plan ----
+
+export type BillingItem = typeof billingItems.$inferSelect;
+
+/** A part of a billing plan with what its state is worked out from (core's billingState). */
+export type BillingItemRow = BillingItem & {
+  invoiceStatus: Invoice['status'] | null;
+  invoiceNumber: string | null;
+  phaseStatus: (typeof phases.$inferSelect)['status'] | null;
+  gateStatus: (typeof gates.$inferSelect)['status'] | null;
+};
+
+async function billingRows(tx: Tx, where: SQL): Promise<BillingItemRow[]> {
+  const rows = await tx
+    .select({
+      item: billingItems,
+      invoiceStatus: invoices.status,
+      invoiceNumber: invoices.number,
+      phaseStatus: phases.status,
+      gateStatus: gates.status,
+    })
+    .from(billingItems)
+    .leftJoin(invoices, eq(invoices.id, billingItems.invoiceId))
+    .leftJoin(phases, eq(phases.id, billingItems.phaseId))
+    .leftJoin(gates, eq(gates.phaseId, billingItems.phaseId))
+    .where(where)
+    .orderBy(asc(billingItems.projectId), asc(billingItems.position));
+  return rows.map(({ item, ...facts }) => ({ ...item, ...facts }));
+}
+
+/** The billing plans of these projects, for whoever may read their invoices. */
+export async function listBillingItems(tx: Tx, projectIds: string[]): Promise<BillingItemRow[]> {
+  if (projectIds.length === 0) return [];
+  return billingRows(tx, inArray(billingItems.projectId, projectIds));
+}
+
+export async function getBillingItem(tx: Tx, id: string): Promise<BillingItemRow | null> {
+  return isUuid(id) ? ((await billingRows(tx, eq(billingItems.id, id)))[0] ?? null) : null;
+}
+
+/**
+ * A draft invoice for a part of a project's billing plan. Its client, project, quote, phase,
+ * currency and lines come from the part, which is held while this runs so two people can't bill it
+ * at once. A part is free again when its draft is deleted or its invoice cancelled.
+ */
+export async function createInvoiceFromBillingItem(
+  tx: Tx,
+  workspaceId: string,
+  billingItemId: string,
+  options: { dueOn: string; exchangeRate?: string | null; reminders?: boolean },
+  actorId: string,
+  now = new Date(),
+): Promise<string> {
+  if (!isUuid(billingItemId)) throw new AccountError('billing_item_not_found');
+  // Only people who write invoices can lock the part, so for anyone else there is none to bill.
+  const [part] = await tx
+    .select()
+    .from(billingItems)
+    .where(and(eq(billingItems.id, billingItemId), eq(billingItems.workspaceId, workspaceId)))
+    .for('update');
+  if (!part) throw new AccountError('billing_item_not_found');
+  if (part.invoiceId) {
+    const [last] = await tx
+      .select({ status: invoices.status })
+      .from(invoices)
+      .where(eq(invoices.id, part.invoiceId));
+    if (last?.status !== 'cancelled') throw new AccountError('billing_item_billed');
+  }
+  const [project] = await tx
+    .select({ clientId: projects.clientId, name: projects.name })
+    .from(projects)
+    .where(and(eq(projects.id, part.projectId), isNull(projects.deletedAt)));
+  if (!project) throw new AccountError('billing_item_not_found');
+  const invoiceId = await createInvoice(
+    tx,
+    workspaceId,
+    {
+      clientId: project.clientId,
+      projectId: part.projectId,
+      quoteId: part.quoteId,
+      phaseId: part.phaseId,
+      currency: part.currency,
+      exchangeRate: options.exchangeRate,
+      dueOn: options.dueOn,
+      reminders: options.reminders,
+      items: itemsOfPart(part),
+      isExample: part.isExample,
+    },
+    actorId,
+    now,
+  );
+  await call(() =>
+    tx.update(billingItems).set({ invoiceId }).where(eq(billingItems.id, billingItemId)),
+  );
+  await tx.insert(auditLog).values({
+    workspaceId,
+    actorId,
+    action: 'invoice.drafted',
+    subjectType: 'invoice',
+    subjectId: invoiceId,
+    changes: {
+      subject: `${part.label}, ${project.name}`,
+      billingItemId,
+      amountMinor: part.amountMinor.toString(),
+      currency: part.currency,
+    },
+  });
+  return invoiceId;
 }
 
 /** Invoices issued in this calendar month (the workspace's time zone), cancelled ones included. */

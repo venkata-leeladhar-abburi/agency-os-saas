@@ -557,3 +557,14 @@ Add new decisions below this line, numbered D-018 onward. Record gate approvals 
 ### D-080 The repository is the shared memory between accounts
 **Status:** Accepted · **Date:** 31 Dec 2026
 - **Decision:** `handover.md` says what is built, what isn't and how to continue, and is updated at the end of every session; `build-specs.md` holds how to build each milestone. Nothing that matters stays only in a chat.
+
+### D-081 How a deal carries forward
+**Status:** Accepted, reversible · **Date:** 31 Dec 2026
+- **One project per quote.** Starting a project from a client's quote marks the quote accepted, so it can't change under the billing plan. A declined or unsigned proposal can't start one.
+- **What the form can't change.** The client, currency, scope and billing plan are read again on the server from the quote or signed proposal; the person can change the project's name, budget, lead and dates.
+- **Quotes made before schedules** get halves with the seven phases, or one "Full payment" part with another template or when half would come to nothing. A quote for zero gets no plan. An older quote with a rounded total needs a new quote without rounding.
+- **A part's invoice has fixed lines and client.** Only its dates, notes, reminders and exchange rate can change. Deleting its draft, or cancelling it before any payment, frees the part.
+- **An issued invoice can't be moved** to another project, quote or phase.
+- **Invoice from a quote without a project:** the lines are filled in and stay editable, because there is no plan to match. With a discount, each line is one amount after the discount.
+- **Known limit:** GST is worked out again when a part is billed. If the client's place of supply or the export undertaking (LUT) changed since the project started, the invoice can differ from the planned amount; the invoice is the right one.
+- **Known limit:** an admin can make a draft from a part but not delete drafts (existing roles), so an owner or finance frees it.

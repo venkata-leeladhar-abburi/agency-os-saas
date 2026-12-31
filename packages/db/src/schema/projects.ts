@@ -17,7 +17,7 @@ import {
 import { v7 as uuidv7 } from 'uuid';
 import { authUsers, workspaces } from './accounts';
 import { clientContacts, clients } from './clients';
-import { proposals } from './sales-docs';
+import { proposals, quotes } from './sales-docs';
 
 const id = () =>
   uuid('id')
@@ -66,6 +66,8 @@ export const phaseTemplates = pgTable('phase_templates', {
   ...timestamps,
 });
 
+export type ProjectScope = { included: string[]; excluded: string[] };
+
 export const projects = pgTable(
   'projects',
   {
@@ -75,12 +77,16 @@ export const projects = pgTable(
       .notNull()
       .references(() => clients.id, { onDelete: 'restrict' }),
     proposalId: uuid('proposal_id').references(() => proposals.id, { onDelete: 'set null' }),
+    /** The quote it was started from: its client, currency and billing plan come from there. */
+    quoteId: uuid('quote_id').references(() => quotes.id, { onDelete: 'set null' }),
     name: text('name').notNull(),
     type: projectTypeEnum('type').notNull().default('one_off'),
     budgetMinor: bigint('budget_minor', { mode: 'bigint' }),
     currency: char('currency', { length: 3 }).notNull(),
     startOn: date('start_on'),
     dueOn: date('due_on'),
+    /** What was agreed, copied from the proposal (or the quote's lines) when it started. */
+    scope: jsonb('scope').$type<ProjectScope>(),
     leadMemberId: uuid('lead_member_id').references(() => authUsers.id, { onDelete: 'set null' }),
     templateName: text('template_name').notNull(),
     status: projectStatusEnum('status').notNull().default('active'),
@@ -93,6 +99,10 @@ export const projects = pgTable(
   (t) => [
     index('projects_workspace_idx').on(t.workspaceId, t.status),
     index('projects_client_idx').on(t.clientId),
+    // One live project per quote.
+    uniqueIndex('projects_quote_key')
+      .on(t.quoteId)
+      .where(sql`${t.quoteId} is not null and ${t.deletedAt} is null`),
   ],
 );
 

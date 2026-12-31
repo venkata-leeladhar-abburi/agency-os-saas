@@ -1,11 +1,22 @@
 // Server only. The example workspace, kept in memory so the screens and forms can be used
 // end to end before the database is reachable. Every name and amount is example data from the
 // design reference; the screens show the "Example data" badge. Restarting the server resets it.
-import { SEVEN_PHASES, standardProposal } from '@agency-os/core';
+import {
+  billingInvoiceLines,
+  DEFAULT_SCHEDULE,
+  scheduleTerms,
+  SEVEN_PHASES,
+  standardProposal,
+  splitQuote,
+  type PaymentSchedule,
+} from '@agency-os/core';
 import type { KnowledgeFolder, KnowledgeItem } from './knowledge-types';
+import { proposalHash } from './sales';
 import { NOTIFICATION_CATEGORIES } from './types';
+import { quoteTotals } from './views';
 import type {
   AuditEntry,
+  BillingItem,
   Client,
   DailyUpdate,
   Invitation,
@@ -26,6 +37,8 @@ export type ExampleStore = {
   leads: Lead[];
   clients: Client[];
   projects: Project[];
+  /** The parts each project is billed in, from its quote's payment schedule. */
+  billingItems: BillingItem[];
   invoices: Invoice[];
   /** Last invoice sequence used this financial year. */
   invoiceSequence: number;
@@ -162,9 +175,9 @@ function seed(): ExampleStore {
       gstin: null,
       stateCode: '37',
       notes: '',
-      portal: 'not_invited',
-      portalVisitedAt: null,
-      createdAt: iso(-30),
+      portal: 'active',
+      portalVisitedAt: iso(-3, 10),
+      createdAt: iso(-48),
       activities: [],
     },
     {
@@ -271,6 +284,10 @@ function seed(): ExampleStore {
       lead: DESIGNER,
       template: 'seven_phases',
       phase: 3,
+      currency: 'INR',
+      quoteId: null,
+      proposalId: null,
+      scope: null,
       budgetMinor: rupees(80_000),
       usedMinor: rupees(49_600),
       startOn: date(-30),
@@ -301,6 +318,10 @@ function seed(): ExampleStore {
       lead: DEVELOPER,
       template: 'seven_phases',
       phase: 4,
+      currency: 'INR',
+      quoteId: null,
+      proposalId: null,
+      scope: null,
       budgetMinor: rupees(2_40_000),
       usedMinor: rupees(2_20_800),
       startOn: date(-45),
@@ -317,6 +338,10 @@ function seed(): ExampleStore {
       lead: PM,
       template: 'seven_phases',
       phase: 2,
+      currency: 'INR',
+      quoteId: null,
+      proposalId: null,
+      scope: null,
       budgetMinor: rupees(60_000),
       usedMinor: rupees(12_000),
       startOn: date(-10),
@@ -333,6 +358,10 @@ function seed(): ExampleStore {
       lead: DESIGNER,
       template: 'seven_phases',
       phase: 1,
+      currency: 'INR',
+      quoteId: null,
+      proposalId: null,
+      scope: null,
       budgetMinor: rupees(90_000),
       usedMinor: rupees(9_000),
       startOn: date(-5),
@@ -357,6 +386,9 @@ function seed(): ExampleStore {
       id: 'inv-14',
       number: 'OSS/26-27/014',
       clientId: 'acme',
+      projectId: null,
+      quoteId: null,
+      billingItemId: null,
       currency: 'INR',
       issuedOn: date(-13),
       dueOn: date(-6),
@@ -376,6 +408,9 @@ function seed(): ExampleStore {
       id: 'inv-15',
       number: 'OSS/26-27/015',
       clientId: 'acme',
+      projectId: null,
+      quoteId: null,
+      billingItemId: null,
       currency: 'INR',
       issuedOn: date(0),
       dueOn: date(7),
@@ -391,6 +426,9 @@ function seed(): ExampleStore {
       id: 'inv-16',
       number: 'OSS/26-27/016',
       clientId: 'northwind',
+      projectId: null,
+      quoteId: null,
+      billingItemId: null,
       currency: 'USD',
       issuedOn: date(-4),
       dueOn: date(10),
@@ -416,6 +454,9 @@ function seed(): ExampleStore {
       id: 'inv-13',
       number: 'OSS/26-27/013',
       clientId: 'saffron',
+      projectId: null,
+      quoteId: null,
+      billingItemId: null,
       currency: 'INR',
       issuedOn: date(-25),
       dueOn: date(-18),
@@ -439,6 +480,9 @@ function seed(): ExampleStore {
       id: 'inv-draft',
       number: null,
       clientId: 'mitra',
+      projectId: null,
+      quoteId: null,
+      billingItemId: null,
       currency: 'INR',
       issuedOn: null,
       dueOn: date(14),
@@ -504,6 +548,37 @@ function seed(): ExampleStore {
     task('t8', 'Wireframes for key pages', 'acme-web', 'Design', DESIGNER, -6, 'normal', 'done'),
   ];
 
+  const inThree: PaymentSchedule = [
+    { label: 'Advance', percentBp: 4000, due: { kind: 'signing' } },
+    { label: 'Designs approved', percentBp: 3000, due: { kind: 'phase', phase: 'Design' } },
+    { label: 'Before launch', percentBp: 3000, due: { kind: 'phase', phase: 'Build' } },
+  ];
+
+  const settings: WorkspaceSettings = {
+    name: 'One Stop Solutions',
+    gstin: '37ABCDE1234F1ZZ',
+    stateCode: '37',
+    lutArn: 'AD3609260012345',
+    invoicePrefix: 'OSS',
+    paymentTermsDays: 7,
+    services: ['Website', 'Brand identity', 'UI/UX design', 'Mobile app'],
+    notificationPrefs: Object.fromEntries(
+      NOTIFICATION_CATEGORIES.map((c) => [c.id, { inApp: c.inApp, email: c.email }]),
+    ) as WorkspaceSettings['notificationPrefs'],
+    onboardingDismissed: false,
+    plan: 'growth',
+    address: '4th floor, Siripuram Junction, Visakhapatnam, Andhra Pradesh 530003',
+    bank: {
+      accountName: 'One Stop Solutions',
+      accountNumber: '123456789012',
+      ifsc: 'ABCD0123456',
+      swift: null,
+    },
+    invoiceFooter: 'Thank you for your business.',
+    brandColour: null,
+    logo: null,
+  };
+
   const quotes: Quote[] = [
     {
       id: 'q-northwind',
@@ -532,7 +607,40 @@ function seed(): ExampleStore {
         },
       ],
       discountMinor: 0n,
+      schedule: inThree,
       createdAt: iso(-5),
+    },
+    // For a client, with no proposal: the project can start from the quote itself.
+    {
+      id: 'q-saffron',
+      number: 'OSS/Q26-27/003',
+      leadId: null,
+      clientId: 'saffron',
+      recipient: 'Saffron Stays',
+      country: 'IN',
+      stateCode: '32',
+      currency: 'INR',
+      validUntil: date(6),
+      lines: [web('Booking page', 45_000), web('Copywriting', 2_000, 5)],
+      discountMinor: 0n,
+      schedule: DEFAULT_SCHEDULE,
+      createdAt: iso(-8),
+    },
+    // Signed: the project clinic-web was started from it.
+    {
+      id: 'q-mitra',
+      number: 'OSS/Q26-27/002',
+      leadId: null,
+      clientId: 'mitra',
+      recipient: 'Mitra Clinic',
+      country: 'IN',
+      stateCode: '37',
+      currency: 'INR',
+      validUntil: date(-32),
+      lines: [web('Clinic website', 50_000), web('Copywriting', 2_000, 5)],
+      discountMinor: 0n,
+      schedule: inThree,
+      createdAt: iso(-46),
     },
   ];
 
@@ -543,6 +651,7 @@ function seed(): ExampleStore {
     quoteId: 'q-northwind',
     scope: ['Mobile app, phase one', 'Design system'],
     phases: SEVEN_PHASES.phases.map((p) => ({ name: p.name, clientSignOff: Boolean(p.gate) })),
+    paymentTerms: scheduleTerms(inThree),
   });
 
   const proposals: Proposal[] = [
@@ -574,6 +683,112 @@ function seed(): ExampleStore {
       createdAt: iso(-5),
     },
   ];
+
+  // The clinic's website: quoted, signed, started, and its first part billed and paid.
+  const clinicQuote = quotes.find((q) => q.id === 'q-mitra')!;
+  const clinicScope = clinicQuote.lines.map((l) => l.description);
+  const clinicProposal: Proposal = {
+    id: 'p-mitra',
+    quoteId: clinicQuote.id,
+    title: 'Proposal for Mitra Clinic',
+    email: 'hello@mitraclinic.example',
+    status: 'accepted',
+    blocks: standardProposal({
+      clientName: 'Mitra Clinic',
+      date: date(-45),
+      preparedBy: OWNER,
+      quoteId: clinicQuote.id,
+      scope: clinicScope,
+      phases: SEVEN_PHASES.phases.map((p) => ({ name: p.name, clientSignOff: Boolean(p.gate) })),
+      paymentTerms: scheduleTerms(inThree, settings.paymentTermsDays),
+    }),
+    token: 'example-mitra-3Rk8wZ5',
+    views: 2,
+    lastViewedAt: iso(-40, 11),
+    sentAt: iso(-45),
+    validUntil: clinicQuote.validUntil,
+    signature: null,
+    declineReason: null,
+    pendingCode: null,
+    activities: [
+      { id: 'pa4', kind: 'signed', who: 'Dr Rao', text: 'signed the proposal', at: iso(-40, 11) },
+      { id: 'pa3', kind: 'sent', who: OWNER, text: 'sent the proposal', at: iso(-45) },
+    ],
+    createdAt: iso(-46),
+  };
+  clinicProposal.signature = {
+    name: 'Dr Rao',
+    email: 'hello@mitraclinic.example',
+    at: iso(-40, 11),
+    ip: '203.0.113.24',
+    method: 'email_code',
+    userAgent: null,
+    documentHash: proposalHash(clinicProposal, clinicQuote),
+  };
+  proposals.push(clinicProposal);
+
+  const clinicTotals = quoteTotals(clinicQuote, settings);
+  projects.push({
+    id: 'clinic-web',
+    name: 'Clinic website',
+    clientId: 'mitra',
+    lead: PM,
+    template: 'seven_phases',
+    // Building: the designs are approved, so the second part is ready to bill.
+    phase: 4,
+    currency: clinicQuote.currency,
+    quoteId: clinicQuote.id,
+    proposalId: clinicProposal.id,
+    scope: { included: clinicScope, excluded: [] },
+    budgetMinor: clinicTotals.subtotal.amountMinor,
+    usedMinor: rupees(33_000),
+    startOn: date(-39),
+    dueOn: date(30),
+    gate: null,
+    gateHistory: [],
+    activities: [],
+    createdAt: iso(-39),
+  });
+  const billingItems: BillingItem[] = splitQuote(clinicTotals, inThree).map((part, n) => ({
+    id: `part-clinic-${n + 1}`,
+    projectId: 'clinic-web',
+    quoteId: clinicQuote.id,
+    position: n,
+    label: part.label,
+    percentBp: part.percentBp,
+    due: part.due,
+    currency: clinicQuote.currency,
+    totalMinor: part.totalMinor,
+    lines: part.lines,
+    invoiceId: n === 0 ? 'inv-12' : null,
+  }));
+  const advance = billingItems[0]!;
+  invoices.push({
+    id: 'inv-12',
+    number: 'OSS/26-27/012',
+    clientId: 'mitra',
+    projectId: advance.projectId,
+    quoteId: advance.quoteId,
+    billingItemId: advance.id,
+    currency: advance.currency,
+    issuedOn: date(-38),
+    dueOn: date(-31),
+    lines: billingInvoiceLines(advance.lines, advance),
+    exchangeRate: null,
+    payments: [
+      {
+        id: 'p3',
+        amountMinor: advance.totalMinor,
+        receivedOn: date(-36),
+        method: 'bank_transfer',
+        reference: null,
+      },
+    ],
+    reminders: true,
+    remindersSent: [],
+    payToken: 'example-pay-12-K7d2Qx',
+    createdAt: iso(-38),
+  });
 
   const notifications: Notification[] = [
     {
@@ -936,33 +1151,11 @@ function seed(): ExampleStore {
   ];
 
   const store: ExampleStore = {
-    settings: {
-      name: 'One Stop Solutions',
-      gstin: '37ABCDE1234F1ZZ',
-      stateCode: '37',
-      lutArn: 'AD3609260012345',
-      invoicePrefix: 'OSS',
-      paymentTermsDays: 7,
-      services: ['Website', 'Brand identity', 'UI/UX design', 'Mobile app'],
-      notificationPrefs: Object.fromEntries(
-        NOTIFICATION_CATEGORIES.map((c) => [c.id, { inApp: c.inApp, email: c.email }]),
-      ) as WorkspaceSettings['notificationPrefs'],
-      onboardingDismissed: false,
-      plan: 'growth',
-      address: '4th floor, Siripuram Junction, Visakhapatnam, Andhra Pradesh 530003',
-      bank: {
-        accountName: 'One Stop Solutions',
-        accountNumber: '123456789012',
-        ifsc: 'ABCD0123456',
-        swift: null,
-      },
-      invoiceFooter: 'Thank you for your business.',
-      brandColour: null,
-      logo: null,
-    },
+    settings,
     leads,
     clients,
     projects,
+    billingItems,
     invoices,
     invoiceSequence: 16,
     tasks,
@@ -989,6 +1182,7 @@ export const EXAMPLE_LISTS = [
   'leads',
   'clients',
   'projects',
+  'billingItems',
   'invoices',
   'tasks',
   'quotes',

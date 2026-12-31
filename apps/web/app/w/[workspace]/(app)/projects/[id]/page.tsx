@@ -14,9 +14,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Thread } from '@/components/portal/portal-bits';
 import { Activities } from '@/components/workspace/activity';
-import { getProject, projectMessages } from '@/lib/data';
+import { ScopeLists } from '@/components/workspace/scope-lists';
+import { getProject, projectBilling, projectMessages } from '@/lib/data';
 import { tasks } from '@/lib/data/tasks';
 import { budgetUsed, relativeInSentence, relativeTime } from '@/lib/data/views';
+import { BillingCard } from './billing-card';
 import { RequestGateForm } from './request-gate';
 import { TeamMessageForm } from './team-message';
 
@@ -46,7 +48,10 @@ export default async function ProjectPage({
   const used = budgetUsed(project.usedMinor, project.budgetMinor);
   const projectTasks = await tasks({ projectId: project.id }, workspace);
   const messages = await projectMessages(project.id, workspace);
+  const billing = await projectBilling(project.id, workspace);
   const lastDecision = project.gateHistory[0];
+  // Asking for a sign-off is the main action while there is one to ask for.
+  const asksForSignOff = project.gate ? project.gate.status === 'changes' : Boolean(current?.gate);
 
   return (
     <div className="grid gap-6">
@@ -77,7 +82,7 @@ export default async function ProjectPage({
           <Progress
             value={used}
             tone={used >= 90 ? 'danger' : 'default'}
-            label={`${formatMoney(project.usedMinor, 'INR', { decimals: 0 })} of ${formatMoney(project.budgetMinor, 'INR', { decimals: 0 })} used`}
+            label={`${formatMoney(project.usedMinor, project.currency, { decimals: 0 })} of ${formatMoney(project.budgetMinor, project.currency, { decimals: 0 })} used`}
             showValue
           />
         </Card>
@@ -129,6 +134,14 @@ export default async function ProjectPage({
           The next client approval comes in a later phase.
         </Alert>
       )}
+      {billing ? (
+        <BillingCard slug={workspace} billing={billing} primary={!asksForSignOff} />
+      ) : null}
+      {project.scope && (project.scope.included.length || project.scope.excluded.length) ? (
+        <Card title="Scope">
+          <ScopeLists scope={project.scope} />
+        </Card>
+      ) : null}
       {project.gateHistory.length ? (
         <Card title="Client decisions">
           <ul className="grid gap-2 p-0">

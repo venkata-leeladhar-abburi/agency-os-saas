@@ -76,6 +76,20 @@ describe('calculateQuote', () => {
 });
 
 describe('standard proposal', () => {
+  it('states the payment terms it is given, else the default', () => {
+    const terms = (paymentTerms?: string) =>
+      standardProposal({
+        clientName: 'Acme',
+        date: '2026-10-25',
+        preparedBy: 'Asha',
+        paymentTerms,
+      }).flatMap((b) => (b.type === 'text' && b.heading === 'Payment terms' ? [b.body] : []));
+    expect(terms('100% on signing.')).toEqual(['100% on signing.']);
+    expect(terms()).toEqual([
+      '50% advance to start, 50% before launch. Invoices are due within 7 days.',
+    ]);
+  });
+
   it('has the nine blocks, filled from the context', () => {
     const blocks = standardProposal({
       clientName: 'Example Kite & Co',

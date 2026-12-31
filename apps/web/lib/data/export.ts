@@ -1,6 +1,8 @@
 // Server only. Data export: every record as CSV, or everything as JSON (PRD E0.5). The same
 // CSV columns come from the example store or, once signed in, from the database.
 import {
+  describeDue,
+  formatPercentBp,
   minorDigits,
   LEAD_SOURCE_LABELS,
   ROLE_LABELS,
@@ -8,6 +10,7 @@ import {
   toDecimalString,
   type InvoiceTotals,
 } from '@agency-os/core';
+import { exampleBillingRows } from './billing';
 import { ctxFor } from './ctx';
 import * as dbExport from './db/export';
 import { knowledgeForExport } from './knowledge';
@@ -22,6 +25,7 @@ import { EXAMPLE_USER, store } from './shared';
 import {
   STAGES,
   TASK_STATUSES,
+  type BillingRow,
   type Client,
   type Invoice,
   type Lead,
@@ -30,12 +34,19 @@ import {
   type Quote,
   type Task,
 } from './types';
-import { invoiceState, invoiceTotals, quoteTotals, type InvoiceState } from './views';
+import {
+  BILLING_STATE_LABELS,
+  invoiceState,
+  invoiceTotals,
+  quoteTotals,
+  type InvoiceState,
+} from './views';
 
 export const EXPORTS = {
   leads: 'Leads',
   clients: 'Clients',
   projects: 'Projects',
+  billing: 'Billing plans',
   tasks: 'Tasks',
   quotes: 'Quotes',
   invoices: 'Invoices',
@@ -50,6 +61,8 @@ export type ExportSource = {
   leads: Lead[];
   clients: Client[];
   projects: Project[];
+  /** Each project's parts, with where they stand today. */
+  billing: BillingRow[];
   tasks: Task[];
   quotes: { quote: Quote; totals: InvoiceTotals }[];
   invoices: { invoice: Invoice; client: Client; totals: InvoiceTotals; state: InvoiceState }[];
@@ -64,6 +77,7 @@ function exampleSource(knowledge: ExportSource['knowledge']): ExportSource {
     leads: s.leads,
     clients: s.clients,
     projects: s.projects,
+    billing: exampleBillingRows(),
     tasks: s.tasks,
     quotes: s.quotes.map((quote) => ({ quote, totals: quoteTotals(quote, s.settings) })),
     invoices: s.invoices.map((invoice) => {
@@ -88,6 +102,9 @@ const amount = (minor: bigint, currency: string) => toDecimalString(minor, minor
 
 function csvOf(kind: ExportKind, src: ExportSource): string {
   const client = (id: string | null) => src.clients.find((c) => c.id === id)?.name ?? '';
+  const project = (id: string | null) => src.projects.find((p) => p.id === id)?.name ?? '';
+  const quote = (id: string | null) =>
+    src.quotes.find((q) => q.quote.id === id)?.quote.number ?? '';
   switch (kind) {
     case 'leads':
       return toCsv(
@@ -129,18 +146,38 @@ function csvOf(kind: ExportKind, src: ExportSource): string {
           Lead: p.lead,
           Template: p.template,
           'Phase index': p.phase,
-          Budget: amount(p.budgetMinor, 'INR'),
-          Used: amount(p.usedMinor, 'INR'),
+          Budget: amount(p.budgetMinor, p.currency),
+          Used: amount(p.usedMinor, p.currency),
+          Currency: p.currency,
           Start: p.startOn,
           Due: p.dueOn,
+          Quote: quote(p.quoteId),
+          Included: p.scope?.included.join('; ') ?? '',
+          'Not included': p.scope?.excluded.join('; ') ?? '',
           Example: p.example ? 'Yes' : '',
+        })),
+      );
+    case 'billing':
+      return toCsv(
+        src.billing.map((b) => ({
+          Project: project(b.projectId),
+          Quote: quote(b.quoteId),
+          Part: b.position + 1,
+          Name: b.label,
+          Percent: formatPercentBp(b.percentBp),
+          When: describeDue(b.due),
+          Currency: b.currency,
+          Total: amount(b.totalMinor, b.currency),
+          Status: BILLING_STATE_LABELS[b.state],
+          Invoice: b.invoiceNumber ?? (b.invoiceId ? 'Draft' : ''),
+          Example: b.example ? 'Yes' : '',
         })),
       );
     case 'tasks':
       return toCsv(
         src.tasks.map((t) => ({
           Title: t.title,
-          Project: src.projects.find((p) => p.id === t.projectId)?.name ?? '',
+          Project: project(t.projectId),
           Phase: t.phase ?? '',
           Assignee: t.assignee,
           Due: t.dueOn ?? '',
@@ -179,6 +216,10 @@ function csvOf(kind: ExportKind, src: ExportSource): string {
           Issued: i.issuedOn ?? '',
           'Due date': i.dueOn,
           'Exchange rate': i.exchangeRate ?? '',
+          Project: project(i.projectId),
+          Quote: quote(i.quoteId),
+          'Billing part': src.billing.find((b) => b.id === i.billingItemId)?.label ?? '',
+          Cancelled: i.cancelled ? 'Yes' : '',
           Example: i.example ? 'Yes' : '',
         })),
       );
@@ -248,6 +289,7 @@ export async function exportJson(slug?: string): Promise<string | null> {
       leads: plain(s.leads),
       clients: plain(s.clients),
       projects: plain(s.projects),
+      billingItems: plain(s.billingItems),
       tasks: plain(s.tasks),
       quotes: plain(s.quotes),
       // Link tokens and signing codes are access secrets, so they stay out of the file.
@@ -259,7 +301,13 @@ export async function exportJson(slug?: string): Promise<string | null> {
           return copy;
         }),
       ),
-      invoices: plain(s.invoices),
+      invoices: plain(
+        s.invoices.map((i) => {
+          const copy: Partial<typeof i> = { ...i };
+          delete copy.payToken;
+          return copy;
+        }),
+      ),
       messages: plain(s.messages),
       members: plain(s.members),
       dailyUpdates: plain(s.dailyUpdates),
@@ -283,6 +331,7 @@ export async function exportCounts(slug?: string): Promise<Record<ExportKind, nu
     leads: src.leads.length,
     clients: src.clients.length,
     projects: src.projects.length,
+    billing: src.billing.length,
     tasks: src.tasks.length,
     quotes: src.quotes.length,
     invoices: src.invoices.length,

@@ -1,4 +1,4 @@
-import { standardProposal } from '@agency-os/core';
+import { DEFAULT_SCHEDULE, scheduleTerms, splitQuote, standardProposal } from '@agency-os/core';
 import { describe, expect, it } from 'vitest';
 import {
   applyProposalText,
@@ -29,6 +29,27 @@ describe('quoteTotals', () => {
     );
     // ₹60,000 − ₹10,000 = ₹50,000 taxable; IGST ₹9,000.
     expect([t.igst.amountMinor, t.total.amountMinor]).toEqual([900_000n, 5_900_000n]);
+    // Its payment schedule splits what is left after the discount.
+    expect(splitQuote(t, DEFAULT_SCHEDULE).map((p) => p.totalMinor)).toEqual([
+      2_950_000n,
+      2_950_000n,
+    ]);
+  });
+  it('splits an export under a LUT with no GST on any part', () => {
+    const t = quoteTotals(
+      {
+        currency: 'USD',
+        country: 'GB',
+        stateCode: null,
+        discountMinor: 0n,
+        lines: [{ description: 'App', quantity: '1', rateMinor: 300_000n, taxRateBp: 1800 }],
+      },
+      settings,
+    );
+    expect(splitQuote(t, DEFAULT_SCHEDULE).map((p) => [p.totalMinor, p.taxMinor])).toEqual([
+      [150_000n, 0n],
+      [150_000n, 0n],
+    ]);
   });
 });
 
@@ -78,6 +99,24 @@ describe('applyProposalText', () => {
     expect(about).toMatchObject({ body: 'A studio in Vijayawada.', placeholder: false });
     expect(goals).toMatchObject({ placeholder: true });
     expect(scope).toMatchObject({ included: ['Five pages'], excluded: ['Photography'] });
+  });
+  it('keeps the payment terms from the schedule until someone changes them', () => {
+    const terms = scheduleTerms(DEFAULT_SCHEDULE, 15);
+    const blocks = standardProposal({
+      clientName: 'Kite & Co',
+      date: '2026-10-26',
+      preparedBy: 'Kiran Rao',
+      paymentTerms: terms,
+    });
+    const text = { about: '', goals: [], included: ['Five pages'], excluded: [], terms: '' };
+    const body = (paymentTerms: string) =>
+      applyProposalText(blocks, { ...text, paymentTerms }).find(
+        (b) => b.type === 'text' && b.heading === 'Payment terms',
+      );
+    expect(body(terms)).toMatchObject({
+      body: '50% on signing, 50% when Build is approved. Invoices are due within 15 days.',
+    });
+    expect(body('All at the start')).toMatchObject({ body: 'All at the start' });
   });
 });
 

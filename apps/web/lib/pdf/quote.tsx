@@ -3,6 +3,7 @@ import { formatDate, stateLabel, type InvoiceTotals } from '@agency-os/core';
 import { Document, Page, Text, View } from '@react-pdf/renderer';
 import type { Quote, WorkspaceSettings } from '../data/types';
 import { PdfFacts, PdfFooter, PdfHeader, PdfLines, PdfParty, type PdfBrand } from './parts';
+import { PdfSchedule } from './schedule';
 import { pdfColours, pdfStyles } from './theme';
 
 export function QuotePdf({
@@ -60,6 +61,9 @@ export function QuotePdf({
           ]}
         />
         <PdfLines s={s} c={c} totals={totals} />
+        {quote.schedule ? (
+          <PdfSchedule s={s} c={c} schedule={quote.schedule} totals={totals} />
+        ) : null}
         {totals.warnings.map((w) => (
           <Text key={w} style={{ marginTop: 8, color: c.warning }}>
             {w}

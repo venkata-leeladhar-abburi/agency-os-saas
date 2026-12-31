@@ -2,7 +2,7 @@
 // Usage: node scripts/screenshots.mjs <out-dir> name=url [name=url …]
 // A URL containing {theme} gets the theme substituted (Storybook); otherwise the theme is
 // stored the way the app's theme switch stores it.
-/* global document -- used inside page.evaluate */
+/* global document, getComputedStyle -- used inside page.evaluate */
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,6 +38,15 @@ for (const pair of pairs) {
       const page = await context.newPage();
       await page.goto(url.replace('{theme}', theme), { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready);
+      // The app scrolls inside its own frame, so a full-page shot stops at the first screenful:
+      // make the window as tall as the longest scrolling part first.
+      const tall = await page.evaluate(() =>
+        [...document.querySelectorAll('*')].reduce((extra, el) => {
+          const scrolls = /auto|scroll/.test(getComputedStyle(el).overflowY);
+          return scrolls ? Math.max(extra, el.scrollHeight - el.clientHeight) : extra;
+        }, 0),
+      );
+      if (tall) await page.setViewportSize({ width, height: height + tall });
       const file = join(outDir, `${name}-${theme}-${device}.png`);
       await page.screenshot({ path: file, fullPage: true });
       console.log(file);

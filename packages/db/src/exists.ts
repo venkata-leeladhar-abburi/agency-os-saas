@@ -14,6 +14,9 @@ export type RecordKind =
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Whether an id from a web address can be looked up at all (Postgres errors on anything else). */
+export const isUuid = (id: string) => UUID.test(id);
+
 /**
  * Whether the member can see a record, for a real 404 on a missing record's page (D-073). Run as
  * the member, so RLS decides. Each check matches what the record's page finds, never stricter:
@@ -25,7 +28,7 @@ export async function recordVisible(
   kind: RecordKind,
   id: string,
 ): Promise<boolean> {
-  if (!UUID.test(id)) return false;
+  if (!isUuid(id)) return false;
   const ws = workspaceId;
   const query = {
     lead: sql`select 1 from leads where id = ${id} and workspace_id = ${ws} and deleted_at is null`,

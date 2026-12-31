@@ -6,6 +6,7 @@ import { useActionState, useMemo, useState } from 'react';
 import { FormMessage, Submit } from '@/components/workspace/form-bits';
 import { PlanLimitDialog } from '@/components/workspace/plan-limit';
 import { LineItems, linesFrom } from '@/components/workspace/line-items';
+import { ScheduleEditor } from '@/components/workspace/schedule-editor';
 import type { WorkspaceSettings } from '@/lib/data/types';
 import { quoteTotals } from '@/lib/data/views';
 import { checkLines, CLIENT_COUNTRIES, parseAmount, type LineFields } from '@/lib/forms';
@@ -91,6 +92,9 @@ export function QuoteEditor({
       action={action}
       className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"
       noValidate
+      // React resets a form after its action, which moves selects back to their first option:
+      // after a failed save the quote would be for someone else. Keep what was picked.
+      onReset={(ev) => ev.preventDefault()}
     >
       <div className="grid content-start gap-4">
         <FormMessage state={state} title="The quote wasn’t saved" />
@@ -164,6 +168,13 @@ export function QuoteEditor({
           hint="Taken off before GST, spread across the lines."
           error={e.discount}
           containerClassName="max-w-64"
+        />
+        <ScheduleEditor
+          initial={v.schedule}
+          totals={totals}
+          attempt={state}
+          error={e.schedule}
+          partErrors={state.partErrors}
         />
         <p className="text-body-sm text-muted-foreground">
           GST is 18% on each line. This quote will be {nextNumber}.

@@ -1,5 +1,6 @@
 // Data export from a real Postgres (TEST_DATABASE_URL): every list the CSV files are made from,
 // the JSON with the money tables and no secrets, and only for roles that may export.
+import { DEFAULT_SCHEDULE } from '@agency-os/core';
 import { randomBytes } from 'node:crypto';
 import {
   acceptInvitation,
@@ -118,6 +119,7 @@ run('data export on the database', () => {
       validUntil: '2026-11-30',
       lines: [line],
       discountMinor: 0n,
+      schedule: DEFAULT_SCHEDULE,
     });
     await createInvoiceFor(owner, {
       clientId: client,
@@ -157,6 +159,8 @@ run('data export on the database', () => {
       state: { paidMinor: 2_000_000n, dueMinor: 2_720_000n },
     });
     expect(src.invoices[0]!.invoice.payments).toHaveLength(1);
+    // This project didn't start from a quote, so it has no billing plan.
+    expect(src.billing).toEqual([]);
     expect(src.members.map((m) => m.email).sort()).toEqual(['kiran@onestop.in', 'ravi@onestop.in']);
   });
 

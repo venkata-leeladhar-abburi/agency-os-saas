@@ -1,15 +1,19 @@
 // Server only. Invoices on the database, in the shapes the screens use (see ../index.ts for
 // the example-mode versions). Every query runs as the member, so RLS decides what they see.
 import {
+  AccountError,
+  cancelInvoice as dbCancelInvoice,
   createInvoice as dbCreateInvoice,
   getClient,
   getClients,
   getInvoice as dbGetInvoice,
   getInvoices,
+  getProject,
   checkPlanLimit,
   invoicePlanCheck,
   invoicesPaidIn,
   issueInvoice as dbIssueInvoice,
+  listBillingItems,
   listClients,
   listInvoices,
   localDate,
@@ -24,6 +28,7 @@ import {
   withService,
   workspaceSettings,
   queueInvoiceSent,
+  type Tx,
 } from '@agency-os/db';
 import { formatDate, formatMoney, type LimitedResource } from '@agency-os/core';
 import type { InvoiceInput, PaymentInput, SettingsInput } from '../../forms';
@@ -81,6 +86,13 @@ function statusText(
   return `Due ${formatDate(dueOn, { year: false })}`;
 }
 
+/** The parts of these projects' billing plans, by the invoice that bills them. */
+async function partsByInvoice(tx: Tx, projectIds: (string | null)[]) {
+  const ids = [...new Set(projectIds.flatMap((p) => (p ? [p] : [])))];
+  const parts = ids.length ? await listBillingItems(tx, ids) : [];
+  return new Map(parts.flatMap((p) => (p.invoiceId ? [[p.invoiceId, p] as const] : [])));
+}
+
 /** The invoice page: invoice, client, totals from its own stored snapshot, state, settings. */
 export async function invoiceDetail(ctx: WorkspaceCtx, id: string, now = new Date()) {
   return asMember(ctx, async (tx) => {
@@ -89,12 +101,17 @@ export async function invoiceDetail(ctx: WorkspaceCtx, id: string, now = new Dat
     const client = await getClient(tx, found.invoice.clientId);
     const settings = settingsFromDb(await workspaceSettings(tx, ctx.workspaceId));
     const totals = totalsOfInvoice(found.row, found.items);
+    const { projectId } = found.invoice;
+    // A project the person isn't on isn't named.
+    const project = projectId ? await getProject(tx, projectId) : null;
+    const part = (await partsByInvoice(tx, [projectId])).get(id) ?? null;
     const invoice = invoiceFromDb(
       found.invoice,
       found.items,
       found.payments,
       found.reminders,
       found.payToken,
+      part?.id,
     );
     return {
       invoice,
@@ -103,6 +120,8 @@ export async function invoiceDetail(ctx: WorkspaceCtx, id: string, now = new Dat
       state: invoiceState(invoice, totals.total.amountMinor, now),
       settings,
       reminders: found.reminders,
+      project: project && !project.deletedAt ? { id: project.id, name: project.name } : null,
+      part: part ? { label: part.label, percentBp: part.percentBp } : null,
     };
   });
 }
@@ -115,11 +134,22 @@ export async function invoiceDetails(ctx: WorkspaceCtx, ids: string[], now = new
     );
     const owners = await getClients(tx, [...new Set(found.map((f) => f.invoice.clientId))]);
     const clientOf = new Map(owners.map((c) => [c.id, clientFromDb(c)]));
+    const parts = await partsByInvoice(
+      tx,
+      found.map((f) => f.invoice.projectId),
+    );
     return found.flatMap((f) => {
       const client = clientOf.get(f.invoice.clientId);
       if (!client) return [];
       const totals = totalsOfInvoice(f.row, f.items);
-      const invoice = invoiceFromDb(f.invoice, f.items, f.payments, f.reminders, f.payToken);
+      const invoice = invoiceFromDb(
+        f.invoice,
+        f.items,
+        f.payments,
+        f.reminders,
+        f.payToken,
+        parts.get(f.invoice.id)?.id,
+      );
       return [
         { invoice, client, totals, state: invoiceState(invoice, totals.total.amountMinor, now) },
       ];
@@ -151,6 +181,7 @@ export async function createInvoiceFor(ctx: WorkspaceCtx, input: InvoiceInput, n
       ctx.workspaceId,
       {
         clientId: input.clientId,
+        quoteId: input.quoteId ?? null,
         currency: input.currency,
         exchangeRate: input.exchangeRate,
         dueOn: input.dueOn,
@@ -184,9 +215,21 @@ export async function issueInvoiceFor(ctx: WorkspaceCtx, id: string, now = new D
 }
 
 /** "Invoice [number] from [workspace]" to the client, once it's issued. */
-async function invoiceSent(ctx: WorkspaceCtx, id: string) {
+export async function invoiceSent(ctx: WorkspaceCtx, id: string) {
   const queued = await withService(ctx.db, ctx.workspaceId, (tx) => queueInvoiceSent(tx, id));
   if (queued) await emailsQueued(ctx.workspaceId);
+}
+
+/** Deletes a draft or cancels an issued invoice; the part it billed can be billed again. */
+export async function cancelInvoiceFor(ctx: WorkspaceCtx, id: string) {
+  return asMember(ctx, async (tx) => {
+    const found = await dbGetInvoice(tx, id);
+    if (found?.invoice.workspaceId !== ctx.workspaceId) throw new AccountError('invoice_not_found');
+    const done = await dbCancelInvoice(tx, id, ctx.session.userId);
+    // Only some roles may delete; for the others the database leaves the draft as it was.
+    if (done === 'deleted' && (await dbGetInvoice(tx, id))) throw new AccountError('no_access');
+    return done;
+  });
 }
 
 export async function recordPaymentFor(ctx: WorkspaceCtx, id: string, input: PaymentInput) {

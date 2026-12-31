@@ -2,19 +2,27 @@
 // clean values or one message per field that says how to fix it (content-style.md).
 import {
   applyPayment,
+  calculateQuote,
+  checkSchedule,
   divRoundHalfUp,
+  emptyParts,
   parseDecimal,
   parseHexColour,
   DEFAULT_SERVICES,
   formatMoney,
   LEAD_SOURCES,
   LOST_REASONS,
+  MAX_SCHEDULE_PARTS,
   parseMoney,
+  SEVEN_PHASES,
+  splitQuote,
   validateGstin,
   validateInvoicePrefix,
   type InvoiceLineInput,
   type LeadSource,
   type LostReason,
+  type PaymentSchedule,
+  type ScheduleDue,
 } from '@agency-os/core';
 import { isEmail, normaliseIndianPhone } from './auth/helpers';
 import type { PaymentMethod } from './data/types';
@@ -228,12 +236,19 @@ export type ProjectInput = {
   budgetMinor: bigint;
   startOn: string;
   dueOn: string;
+  /**
+   * What it is started from (set by the action, never read from the form): the client, currency,
+   * scope and billing plan then come from there.
+   */
+  quoteId?: string;
+  proposalId?: string;
 };
 
 export function checkProject(
   f: Fields,
   clientIds: string[],
   people: string[],
+  currency = 'INR',
 ): Checked<ProjectInput> {
   const errors: Errors = {};
   const name = text(f, 'name');
@@ -244,9 +259,12 @@ export function checkProject(
   if (template !== 'seven_phases' && template !== 'blank') errors.template = 'Pick a template.';
   const lead = text(f, 'lead');
   if (!people.includes(lead)) errors.lead = 'Pick who leads the project.';
-  const budgetMinor = money(text(f, 'budget'), 'INR');
+  const budgetMinor = money(text(f, 'budget'), currency);
   if (budgetMinor === null || budgetMinor < 0n)
-    errors.budget = 'Enter the budget in rupees, like 80,000.';
+    errors.budget =
+      currency === 'INR'
+        ? 'Enter the budget in rupees, like 80,000.'
+        : 'Enter the budget as an amount, like 8,000.';
   const startOn = text(f, 'startOn');
   const dueOn = text(f, 'dueOn');
   if (!ISO_DATE.test(startOn)) errors.startOn = 'Pick a start date.';
@@ -283,6 +301,8 @@ export type InvoiceInput = {
   issue: boolean;
   /** Email reminders around the due date (on unless unticked). */
   reminders: boolean;
+  /** The quote it bills, when no project does (set by the action, never read from the form). */
+  quoteId?: string;
 };
 
 export function checkLines(
@@ -315,6 +335,28 @@ export function checkLines(
   return { lines, errors };
 }
 
+/** The due date and exchange rate: all that's asked for when an invoice's lines are fixed. */
+export function checkInvoiceDates(
+  f: Fields,
+  currency: string,
+): Checked<Pick<InvoiceInput, 'dueOn' | 'exchangeRate' | 'issue' | 'reminders'>> {
+  const errors: Errors = {};
+  const dueOn = text(f, 'dueOn');
+  if (!ISO_DATE.test(dueOn)) errors.dueOn = 'Pick a due date.';
+  let exchangeRate: string | null = null;
+  if (currency !== 'INR') {
+    exchangeRate = text(f, 'exchangeRate');
+    if (!/^\d+(\.\d{1,8})?$/.test(exchangeRate) || Number(exchangeRate) <= 0) {
+      errors.exchangeRate = `Enter how many rupees one ${currency} is on the invoice date, like 84.20.`;
+    }
+  }
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return {
+    ok: true,
+    value: { dueOn, exchangeRate, issue: f.intent === 'issue', reminders: f.reminders === 'on' },
+  };
+}
+
 export function checkInvoice(
   f: Fields,
   clients: { id: string; currency: string; country: string }[],
@@ -323,16 +365,8 @@ export function checkInvoice(
   const client = clients.find((c) => c.id === text(f, 'clientId'));
   if (!client) errors.clientId = 'Pick a client.';
   const currency = client?.currency ?? 'INR';
-  const dueOn = text(f, 'dueOn');
-  if (!ISO_DATE.test(dueOn)) errors.dueOn = 'Pick a due date.';
-
-  let exchangeRate: string | null = null;
-  if (currency !== 'INR') {
-    exchangeRate = text(f, 'exchangeRate');
-    if (!/^\d+(\.\d{1,8})?$/.test(exchangeRate) || Number(exchangeRate) <= 0) {
-      errors.exchangeRate = `Enter how many rupees one ${currency} is on the invoice date, like 84.20.`;
-    }
-  }
+  const dates = checkInvoiceDates(f, currency);
+  if (!dates.ok) Object.assign(errors, dates.errors);
 
   let raw: LineFields[] = [];
   try {
@@ -344,19 +378,8 @@ export function checkInvoice(
   const { lines, errors: lineErrors } = checkLines(raw, currency);
   if (Object.keys(lineErrors).length) errors.lines = 'Fix the lines marked below.';
 
-  if (Object.keys(errors).length) return { ok: false, errors, lineErrors };
-  return {
-    ok: true,
-    value: {
-      clientId: client!.id,
-      currency,
-      dueOn,
-      exchangeRate,
-      lines,
-      issue: f.intent === 'issue',
-      reminders: f.reminders === 'on',
-    },
-  };
+  if (!dates.ok || Object.keys(errors).length) return { ok: false, errors, lineErrors };
+  return { ok: true, value: { clientId: client!.id, currency, lines, ...dates.value } };
 }
 
 export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
@@ -606,12 +629,94 @@ export type QuoteInput = {
   validUntil: string;
   lines: InvoiceLineInput[];
   discountMinor: bigint;
+  /** How it's paid, in parts that make 100%. */
+  schedule: PaymentSchedule;
 };
+
+/** One part of the payment schedule as typed; `phase` and `on` count only for their own `due`. */
+export type PartFields = { label: string; percent: string; due: string; phase: string; on: string };
+
+/**
+ * The phases a part can wait for: those someone signs off. Not the first one, whose sign-off is
+ * accepting the proposal: that is "On signing".
+ */
+export const SCHEDULE_PHASES = SEVEN_PHASES.phases.slice(1).flatMap((p) => (p.gate ? p.name : []));
+
+export function partFields(schedule: PaymentSchedule): PartFields[] {
+  return schedule.map((p) => ({
+    label: p.label,
+    percent: String(p.percentBp / 100),
+    due: p.due.kind,
+    phase: p.due.kind === 'phase' ? p.due.phase : '',
+    on: p.due.kind === 'date' ? p.due.on : '',
+  }));
+}
+
+/** The parts in the form's hidden field; none when it isn't what the form sends. */
+export function readPartFields(json: string | undefined): PartFields[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json ?? '[]');
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) return [];
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  // One over the limit is enough to say there are too many.
+  return (raw as unknown[]).slice(0, MAX_SCHEDULE_PARTS + 1).map((item) => {
+    const p = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    return {
+      label: str(p.label),
+      percent: str(p.percent),
+      due: str(p.due),
+      phase: str(p.phase),
+      on: str(p.on),
+    };
+  });
+}
+
+/** "33.33" or "50%" in basis points; NaN when it isn't a percent with up to two decimals. */
+export function parsePercentBp(input: string): number {
+  const m = /^(\d{1,3})(?:\.(\d{1,2}))?%?$/.exec(input.trim());
+  return m ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0')) : NaN;
+}
+
+export function checkParts(raw: PartFields[]): {
+  schedule: PaymentSchedule;
+  error?: string;
+  partErrors: Record<number, Errors>;
+} {
+  const schedule = raw.map((p) => {
+    const due: ScheduleDue =
+      p.due === 'date'
+        ? { kind: 'date', on: p.on }
+        : p.due === 'phase'
+          ? { kind: 'phase', phase: SCHEDULE_PHASES.includes(p.phase) ? p.phase : '' }
+          : { kind: 'signing' };
+    return { label: p.label.trim(), percentBp: parsePercentBp(p.percent), due };
+  });
+  const found = checkSchedule(schedule);
+  const partErrors: Record<number, Errors> = { ...found?.parts };
+  raw.forEach((p, i) => {
+    if (/^\d{1,3}\.\d{3,}%?$/.test(p.percent.trim()))
+      partErrors[i] = { ...partErrors[i], percent: 'Use up to two decimals, like 33.33.' };
+  });
+  return {
+    schedule,
+    error:
+      found?.schedule ??
+      (Object.keys(partErrors).length ? 'Fix the parts marked below.' : undefined),
+    partErrors,
+  };
+}
 
 export function checkQuote(
   f: Fields,
   options: { leadIds: string[]; clientIds: string[]; today: string },
-): Checked<QuoteInput> & { lineErrors?: Record<number, Errors> } {
+): Checked<QuoteInput> & {
+  lineErrors?: Record<number, Errors>;
+  partErrors?: Record<number, Errors>;
+} {
   const errors: Errors = {};
   const [kind, id] = text(f, 'for').split(':');
   let leadId: string | null = null;
@@ -650,8 +755,28 @@ export function checkQuote(
     errors.discount = 'Enter the discount as an amount, like 5,000.';
   else if (discountMinor > subtotal && !errors.lines)
     errors.discount = 'The discount is more than the subtotal. Lower it.';
+  else if (discountMinor > 0n && discountMinor === subtotal && !errors.lines)
+    errors.discount = 'The discount leaves nothing to pay. Lower it.';
 
-  if (Object.keys(errors).length) return { ok: false, errors, lineErrors };
+  const { schedule, error: scheduleError, partErrors } = checkParts(readPartFields(f.schedule));
+  if (scheduleError) errors.schedule = scheduleError;
+  else if (!errors.lines && !errors.discount) {
+    // Where the client is changes the GST, not which parts come to nothing.
+    const quote = calculateQuote({
+      currency,
+      placeOfSupply: { kind: 'india', stateCode: '37' },
+      lines,
+      discountMinor: discountMinor!,
+    });
+    for (const i of emptyParts(splitQuote(quote, schedule))) {
+      errors.schedule = 'Fix the parts marked below.';
+      partErrors[i] = {
+        percent: 'This part is too small to bill. Raise its percent or remove it.',
+      };
+    }
+  }
+
+  if (Object.keys(errors).length) return { ok: false, errors, lineErrors, partErrors };
   return {
     ok: true,
     value: {
@@ -663,6 +788,7 @@ export function checkQuote(
       validUntil,
       lines,
       discountMinor: discountMinor!,
+      schedule,
     },
   };
 }

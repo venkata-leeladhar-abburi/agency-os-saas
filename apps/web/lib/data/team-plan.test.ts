@@ -153,13 +153,22 @@ describe('audit log and export', () => {
   it('exports CSV with money as decimals and JSON without secrets', async () => {
     const csv = (await exportCsv('invoices'))!.replace(/^\uFEFF/, '');
     expect(csv.split('\r\n')[0]).toBe(
-      'Number,Client,Type,Currency,Taxable,CGST,SGST,IGST,Total,Paid,Due,Issued,Due date,Exchange rate,Example',
+      'Number,Client,Type,Currency,Taxable,CGST,SGST,IGST,Total,Paid,Due,Issued,Due date,Exchange rate,Project,Quote,Billing part,Cancelled,Example',
     );
     expect(csv).toContain('OSS/26-27/015,Acme Labs,tax_invoice,INR,40000.00');
+    expect(csv).toContain(',Clinic website,OSS/Q26-27/002,Advance,,Yes');
+    const plans = (await exportCsv('billing'))!.split('\r\n');
+    expect(plans.slice(1, 4)).toEqual([
+      'Clinic website,OSS/Q26-27/002,1,Advance,40%,On signing,INR,28320.00,Paid,OSS/26-27/012,Yes',
+      'Clinic website,OSS/Q26-27/002,2,Designs approved,30%,When Design is approved,INR,21240.00,Ready to bill,,Yes',
+      'Clinic website,OSS/Q26-27/002,3,Before launch,30%,When Build is approved,INR,21240.00,Later,,Yes',
+    ]);
     const json = (await exportJson())!;
     expect(json).not.toContain('example-northwind-7Hq2xP9');
+    expect(json).not.toContain('example-pay-12-K7d2Qx');
     expect(json).not.toContain('pendingCode');
-    expect(JSON.parse(json).invoices).toHaveLength(5);
+    expect(JSON.parse(json).invoices).toHaveLength(6);
+    expect(JSON.parse(json).billingItems).toHaveLength(3);
   });
 });
 

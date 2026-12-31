@@ -71,11 +71,15 @@ export function invoiceFromDb(
   payments: DbPayment[],
   reminders: ReminderView[] | null,
   payToken: string | null,
+  billingItemId: string | null = null,
 ): Invoice {
   return {
     id: inv.id,
     number: inv.number,
     clientId: inv.clientId,
+    projectId: inv.projectId,
+    quoteId: inv.quoteId,
+    billingItemId,
     currency: inv.currency,
     issuedOn: inv.issueOn,
     dueOn: inv.dueOn,
@@ -100,6 +104,7 @@ export function invoiceFromDb(
       .filter((r) => r.state === 'sent' && r.sentAt)
       .map((r) => ({ on: r.on, sentAt: r.sentAt! })),
     payToken: payToken ?? '',
+    cancelled: inv.status === 'cancelled' || undefined,
     createdAt: inv.createdAt.toISOString(),
     example: inv.isExample || undefined,
   };

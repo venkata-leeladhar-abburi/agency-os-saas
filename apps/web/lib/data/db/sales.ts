@@ -1,7 +1,7 @@
 // Server only. Quotes and proposals on the database, in the shapes the screens use (see
 // ../sales.ts for the example-mode versions). Agency pages run as the member, with RLS; the
 // public proposal link runs as the service role for that one proposal (packages/db).
-import { formatDate, formatMoney, PROPOSAL_VALIDITY_DAYS } from '@agency-os/core';
+import { formatDate, formatMoney, PROPOSAL_VALIDITY_DAYS, readSchedule } from '@agency-os/core';
 import {
   AccountError,
   askAboutProposal,
@@ -75,6 +75,7 @@ function quoteFromDb(q: DbQuote, recipient: string): Quote {
       taxRateBp: i.taxRateBp,
     })),
     discountMinor: q.discountMinor,
+    schedule: readSchedule(q.paymentSchedule),
     createdAt: q.createdAt.toISOString(),
     example: q.isExample || undefined,
   };
@@ -353,6 +354,7 @@ export async function createQuoteFor(ctx: WorkspaceCtx, input: QuoteInput): Prom
         exportCountry: input.country === 'IN' ? null : input.country,
         discountMinor: input.discountMinor,
         validUntil: input.validUntil,
+        paymentSchedule: input.schedule,
         items: input.lines.map((l) => ({
           description: l.description,
           sacCode: l.sac ?? null,
