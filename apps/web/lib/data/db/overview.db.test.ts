@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceCtx } from '../../server/workspace';
 import { dashboardFrom, overviewOf, todayFrom } from '../index';
 import { istDate } from '../views';
+import { greetingFor } from '../greeting';
 import { createInvoiceFor, invoiceRows, recordPaymentFor } from './invoices';
 import { createClientFor, createLeadFor, markLeadLostFor, winLeadFor } from './people';
 import { onboardingFor, setDismissed } from './onboarding';
@@ -134,6 +135,20 @@ run('dashboard and Today on the database', () => {
   afterAll(async () => {
     vi.unstubAllEnvs();
     await t?.drop();
+  });
+
+  it('greets the signed-in member by name, in the workspace’s time zone', async () => {
+    const at = new Date('2026-10-26T02:30:00Z');
+    expect(await greetingFor(ctx, at)).toEqual({
+      title: 'Good morning, Kiran',
+      date: 'Monday, 26 Oct',
+    });
+    await t.admin`update workspaces set time_zone = 'America/New_York' where id = ${ctx.workspaceId}`;
+    expect(await greetingFor(ctx, at)).toEqual({
+      title: 'Good evening, Kiran',
+      date: 'Sunday, 25 Oct',
+    });
+    await t.admin`update workspaces set time_zone = 'Asia/Kolkata' where id = ${ctx.workspaceId}`;
   });
 
   it('works out the money, the pipeline, the win rate, projects at risk and team load', async () => {

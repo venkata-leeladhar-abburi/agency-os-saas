@@ -2,39 +2,23 @@ import { PageHeader } from '@agency-os/ui';
 import { SetupArea } from '@/components/workspace/setup-area';
 import { Empty } from '@/components/workspace/page-bits';
 import { TodayList } from '@/components/workspace/overview';
-import { EXAMPLE_USER, today, type TodayItem } from '@/lib/data';
+import { today, type TodayItem } from '@/lib/data';
+import { greeting } from '@/lib/data/greeting';
 
 export const metadata = { title: 'Today · Agency OS' };
 
 const GROUPS: TodayItem['group'][] = ['Follow-ups', 'Tasks', 'Approvals waiting', 'Invoices'];
 
-function greeting(now: Date) {
-  const hour = Number(
-    new Intl.DateTimeFormat('en-IN', {
-      hour: 'numeric',
-      hourCycle: 'h23',
-      timeZone: 'Asia/Kolkata',
-    }).format(now),
-  );
-  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-}
-
 export default async function TodayPage({ params }: { params: Promise<{ workspace: string }> }) {
   const { workspace } = await params;
   const items = await today(workspace);
-  const now = new Date();
-  const date = new Intl.DateTimeFormat('en-IN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'Asia/Kolkata',
-  }).format(now);
+  const hello = await greeting(workspace);
   return (
     <>
       <PageHeader
         greeting
-        title={`${greeting(now)}, ${EXAMPLE_USER.name.split(' ')[0]}`}
-        subtitle={`${date} · ${items.length === 0 ? 'nothing due' : `${items.length} ${items.length === 1 ? 'thing' : 'things'} today`}`}
+        title={hello.title}
+        subtitle={`${hello.date} · ${items.length === 0 ? 'nothing due' : `${items.length} ${items.length === 1 ? 'thing' : 'things'} today`}`}
         className="mb-4"
       />
       <SetupArea slug={workspace} />
