@@ -77,3 +77,19 @@ describe('reminderStates', () => {
     ).toBeNull();
   });
 });
+
+describe('reminders held by a claim', () => {
+  const schedule = reminderSchedule({ issuedOn: '2026-12-01', dueOn: '2026-12-31' });
+  const opts = { today: '2026-12-31', paid: false, enabled: true };
+  it('waits until the pause ends, then sends', () => {
+    const held = reminderStates(schedule, [], { ...opts, pausedUntil: '2027-01-03' });
+    expect(held.map((r) => r.state)).toEqual(['paused', 'paused', 'scheduled', 'scheduled']);
+    expect(remindersToSend(held)).toBeNull();
+    const after = reminderStates(schedule, [], {
+      ...opts,
+      today: '2027-01-03',
+      pausedUntil: '2027-01-03',
+    });
+    expect(remindersToSend(after)?.on).toBe('2027-01-03');
+  });
+});

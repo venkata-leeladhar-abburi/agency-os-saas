@@ -37,6 +37,8 @@ export type ReminderState =
   | 'due'
   /** Still to come. */
   | 'scheduled'
+  /** Held for a few days: the client says they've paid (claims.ts). */
+  | 'paused'
   /** Passed over: a later reminder went out instead (one email a day at most). */
   | 'skipped'
   /** Not needed: the invoice is paid, or reminders are off. */
@@ -51,7 +53,18 @@ export type ReminderView = ScheduledReminder & { state: ReminderState; sentAt: s
 export function reminderStates(
   schedule: ScheduledReminder[],
   sent: { on: string; sentAt: string }[],
-  { today, paid, enabled }: { today: string; paid: boolean; enabled: boolean },
+  {
+    today,
+    paid,
+    enabled,
+    pausedUntil = null,
+  }: {
+    today: string;
+    paid: boolean;
+    enabled: boolean;
+    /** The first day reminders go out again, when a claim holds them (remindersPausedUntil). */
+    pausedUntil?: string | null;
+  },
 ): ReminderView[] {
   const latestSent = sent.reduce((max, s) => (s.on > max ? s.on : max), '');
   return schedule.map((r) => {
@@ -59,6 +72,8 @@ export function reminderStates(
     if (done) return { ...r, state: 'sent', sentAt: done.sentAt };
     if (r.on < latestSent) return { ...r, state: 'skipped', sentAt: null };
     if (paid || !enabled) return { ...r, state: 'cancelled', sentAt: null };
+    if (pausedUntil && today < pausedUntil && r.on < pausedUntil)
+      return { ...r, state: 'paused', sentAt: null };
     return { ...r, state: r.on <= today ? 'due' : 'scheduled', sentAt: null };
   });
 }
