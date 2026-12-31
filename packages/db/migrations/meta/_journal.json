@@ -225,6 +225,20 @@
       "when": 1798723972386,
       "tag": "0031_carry_forward_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798741608199,
+      "tag": "0032_automations",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798741611150,
+      "tag": "0033_automations_rls",
+      "breakpoints": true
     }
   ]
 }
