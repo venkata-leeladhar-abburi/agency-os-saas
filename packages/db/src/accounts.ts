@@ -68,6 +68,28 @@ export const ACCOUNT_ERRORS: Record<string, string> = {
   billing_item_billed: 'This part already has an invoice. Cancel that invoice to bill it again.',
   billing_item_locked: 'A project’s billing plan is agreed on its quote, so it can’t change.',
   billing_total_mismatch: 'The billing plan has to add up to the quote’s total.',
+  invoice_retainer_fixed:
+    'This invoice bills a retainer, so its client and currency are fixed. Delete the draft instead.',
+  retainer_not_found: 'That retainer doesn’t exist, or you can’t change it.',
+  retainer_name_required: 'Give the retainer a name.',
+  retainer_lines_required: 'Add at least one line with a price above zero.',
+  retainer_locked:
+    'A retainer’s client, currency and billing days are fixed. End it and start a new one.',
+  retainer_billed: 'This retainer has invoices, so it can’t be deleted. End it instead.',
+  retainer_ended: 'This retainer has ended. Start a new one to bill more work.',
+  retainer_paused: 'This retainer is already paused.',
+  retainer_not_paused: 'This retainer isn’t paused.',
+  retainer_end_early: 'Pick an end date on or after the day the retainer starts.',
+  retainer_end_billed:
+    'A period that starts after that date already has an invoice. Pick a later date, or cancel that invoice first.',
+  retainer_price_date: 'Pick a date while the retainer runs, after its first day.',
+  retainer_price_billed:
+    'A period from that date on already has an invoice. Pick a later date, or cancel that invoice first.',
+  retainer_period_not_found: 'That period isn’t billed by this retainer.',
+  retainer_period_billed:
+    'This period already has an invoice. Cancel that invoice to bill it again.',
+  retainer_period_paused: 'The retainer was paused when this period started, so it isn’t billed.',
+  retainer_period_not_ready: 'This period’s billing day hasn’t come yet.',
   invoice_number_required: 'Issue the invoice to give it a number.',
   invoice_not_payable:
     'Issue the invoice before recording a payment. Cancelled invoices take none.',

@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Tx } from './client';
 
 export type SearchKind =
-  'lead' | 'client' | 'project' | 'invoice' | 'proposal' | 'task' | 'knowledge';
+  'lead' | 'client' | 'project' | 'invoice' | 'retainer' | 'proposal' | 'task' | 'knowledge';
 
 /** One match, with what each kind's line needs. Amounts are in minor units. */
 export type SearchRow = {
@@ -10,11 +10,11 @@ export type SearchRow = {
   id: string;
   label: string;
   /**
-   * Lead: stage. Client: main contact. Project, invoice: client. Proposal: status. Task: project.
+   * Lead: stage. Client: main contact. Project, invoice, retainer: client. Proposal: status. Task: project.
    * Knowledge: its kind.
    */
   detail: string | null;
-  /** Lead: email or phone. Invoice: status. Proposal: quote number. Task: assignee. Knowledge: folder. */
+  /** Lead: email or phone. Invoice: status. Retainer: how often. Proposal: quote number. Task: assignee. Knowledge: folder. */
   extra: string | null;
   amountMinor: bigint | null;
   currency: string | null;
@@ -84,6 +84,16 @@ export async function searchRecords(
       where i.workspace_id = ${workspaceId} and i.deleted_at is null
         and (i.number ilike ${any} or c.name ilike ${any})
       order by (i.number ilike ${start}) desc, i.created_at desc
+      limit ${perKind})
+    union all
+    (select 'retainer', r.id, r.name, c.name, r.every::text, (select p.amount_minor::text
+        from retainer_prices p where p.retainer_id = r.id
+        order by (p.from_on <= greatest(current_date, r.starts_on)) desc,
+          abs(p.from_on - greatest(current_date, r.starts_on)) limit 1), r.currency
+      from retainers r join clients c on c.id = r.client_id and c.deleted_at is null
+      where r.workspace_id = ${workspaceId}
+        and (r.name ilike ${any} or c.name ilike ${any})
+      order by (r.name ilike ${start}) desc, r.created_at desc
       limit ${perKind})
     union all
     (select 'proposal', pr.id, pr.title, pr.status::text, q.number, q.total_minor::text, q.currency

@@ -20,6 +20,7 @@ export * from './sales-docs';
 export * from './projects';
 export * from './tasks';
 export * from './invoices';
+export * from './retainers';
 export * from './settings';
 export * from './portal';
 export * from './email';

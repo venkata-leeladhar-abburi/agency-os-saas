@@ -207,7 +207,8 @@ export async function createInvoice(
   tx: Tx,
   workspaceId: string,
   input: InvoiceInput,
-  actorId: string,
+  /** Null when a job makes it. */
+  actorId: string | null,
   now = new Date(),
 ): Promise<string> {
   const ws = await workspaceOf(tx, workspaceId);

@@ -7,3 +7,4 @@ export * from './projects';
 export * from './tasks';
 export * from './money';
 export * from './knowledge';
+export * from './retainers';

@@ -7,6 +7,7 @@ export type RecordKind =
   | 'project'
   | 'task'
   | 'invoice'
+  | 'retainer'
   | 'quote'
   | 'proposal'
   | 'knowledge'
@@ -38,6 +39,7 @@ export async function recordVisible(
       where id = ${id} and workspace_id = ${ws} and deleted_at is null`,
     task: sql`select 1 from tasks where id = ${id} and workspace_id = ${ws} and deleted_at is null`,
     invoice: sql`select 1 from invoices where id = ${id} and workspace_id = ${ws}`,
+    retainer: sql`select 1 from retainers where id = ${id} and workspace_id = ${ws}`,
     quote: sql`select 1 from quotes where id = ${id} and workspace_id = ${ws} and deleted_at is null`,
     proposal: sql`select 1 from proposals where id = ${id} and workspace_id = ${ws}
       and deleted_at is null and quote_id is not null`,
