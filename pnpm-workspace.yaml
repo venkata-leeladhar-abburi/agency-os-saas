@@ -1,3 +1,7 @@
 packages:
   - apps/*
   - packages/*
+overrides:
+  # GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr: fixed only in domutils 4.1.0 and later, and no
+  # html-to-text release asks for that yet. Remove when @react-email/render no longer brings in domutils 3.
+  'htmlparser2@8>domutils': 4.1.2
