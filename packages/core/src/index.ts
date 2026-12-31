@@ -14,6 +14,7 @@ export * from './leads';
 export * from './lead-import';
 export * from './sales-docs';
 export * from './payment-schedule';
+export * from './retainers';
 export * from './phases';
 export * from './colour';
 export * from './reminders';
