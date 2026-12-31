@@ -78,6 +78,8 @@ export const workspaces = pgTable(
     paymentTermsDays: integer('payment_terms_days').notNull().default(7),
     /** Printed on invoices: { accountName, accountNumber, ifsc, swift }. */
     bank: jsonb('bank'),
+    /** name@bank: printed as a QR code on invoices in rupees. */
+    upiId: text('upi_id'),
     invoiceFooter: text('invoice_footer'),
     plan: planEnum('plan').notNull().default('free'),
     services: text('services')

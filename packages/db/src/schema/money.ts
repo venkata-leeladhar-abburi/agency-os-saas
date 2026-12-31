@@ -102,7 +102,10 @@ export const invoices = pgTable(
     igstMinor: minor('igst_minor'),
     roundOffMinor: minor('round_off_minor'),
     totalMinor: minor('total_minor'),
+    /** What settles it: money received, tax the client deducted, credit notes (core's settlement). */
     amountPaidMinor: minor('amount_paid_minor'),
+    tdsMinor: minor('tds_minor'),
+    creditedMinor: minor('credited_minor'),
     notes: text('notes'),
     /** Email reminders around the due date (defaults-and-content.md §4). */
     remindersEnabled: boolean('reminders_enabled').notNull().default(true),
@@ -157,6 +160,9 @@ export const payments = pgTable(
       .notNull()
       .references(() => invoices.id, { onDelete: 'restrict' }),
     amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
+    /** Tax the client deducted from this payment, on top of the amount received. */
+    tdsMinor: minor('tds_minor'),
+    tdsSection: text('tds_section'),
     currency: char('currency', { length: 3 }).notNull(),
     method: paymentMethodEnum('method').notNull(),
     /** "razorpay" for online payments; null when recorded by hand. */

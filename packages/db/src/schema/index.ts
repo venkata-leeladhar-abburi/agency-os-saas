@@ -6,4 +6,5 @@ export * from './sales-docs';
 export * from './projects';
 export * from './tasks';
 export * from './money';
+export * from './india-money';
 export * from './knowledge';

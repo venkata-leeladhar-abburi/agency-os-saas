@@ -129,8 +129,8 @@ describe('credit notes (tax-test-cases P)', () => {
   });
   it('leaves fully credited and free lines alone', () => {
     const free = { taxRateBp: 1800, taxableMinor: 0n, cgstMinor: 0n, sgstMinor: 0n, igstMinor: 0n };
-    const line = { taxRateBp: 0, taxableMinor: 100n, cgstMinor: 0n, sgstMinor: 0n, igstMinor: 0n };
-    expect(creditAllUnpaid([free, line], 50n)).toEqual([0n, 50n]);
+    const line = { taxRateBp: 0, taxableMinor: 100_00n, cgstMinor: 0n, sgstMinor: 0n, igstMinor: 0n };
+    expect(creditAllUnpaid([free, line], 50_00n)).toEqual([0n, 50_00n]);
     expect(creditAllUnpaid([free, line], -5n)).toEqual([0n, 0n]);
   });
   it('numbers its own yearly series within 16 characters', () => {

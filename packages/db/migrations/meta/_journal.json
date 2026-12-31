@@ -225,6 +225,20 @@
       "when": 1798723972386,
       "tag": "0031_carry_forward_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798741634992,
+      "tag": "0032_india_money",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798741638242,
+      "tag": "0033_india_money_rls",
+      "breakpoints": true
     }
   ]
 }
