@@ -38,13 +38,15 @@ Updated by Claude at the end of every working session. The founder can read this
 | M14 | Client portal | Built | [#14](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/14) | On the database (D-058). Waits: Razorpay, Resend, Storage. |
 | M15 | Dashboard and Today | Built | | On the database (D-057). |
 | M16 | Hardening | In progress | | Security part 1 and speed done. Left: public home, pricing and legal pages, Sentry, PostHog, signed-in browser run, security scan, two weeks of real use (`build-specs.md`). |
-| M17 | Carry everything forward | In progress | | Started 31 Dec 2026, on the founder's word. |
+| M17 | Carry everything forward | Built | In review | Payment schedules, projects from a quote or signed proposal, billing plans, an invoice per part (D-079, D-081). Waits: migrations 0030 and 0031 on the dev database. |
 | M18 to M21 | Wave 1: Connected | Planned | | Added 31 Dec 2026 (D-077). |
 | M22 to M36 | Waves 2 and 3 | Planned | | After G3; both before G4 (question 25). |
 
 ## Session log
 
 Newest first. One short entry per session: what was done, what is next, blockers.
+
+- **31 Dec 2026 (M17 built):** A deal is now typed once. A quote has a payment schedule (1 to 6 parts); the proposal, its link and the PDFs show it; a signed proposal or a client's quote starts the project with client, budget and scope filled in; the project shows a billing plan, and each part becomes one invoice. The parts always equal the quote to the paisa. New: deleting a draft invoice and cancelling an unpaid one. Fixed on the way: after a failed save, New quote, New invoice and New project went back to the first person in the list; saving a quote failed when only its lines changed. Checks: lint, types, design rules, Prettier, all package tests (212 database, 256 web, 143 core, 57 UI, 17 email, 9 job, 6 token), 83 story checks, 59 browser tests, and 5 new ones that go from a quote to the last invoice on phone and desktop with no serious accessibility problem. Not checked: signed in against a hosted database. Next: M18, once the founder says so. Blockers: as before, plus migrations 0030 and 0031 on the dev database.
 
 - **31 Dec 2026 (handover, build specs, start of M17):** The founder will work from several Claude accounts, so everything a new session needs is now in the repository: `handover.md` (what is built, checked against the code, what isn't, how to continue) and `build-specs.md` (how to build M17 to M36). The milestone table above was out of date and is corrected. Found with no milestone, now in M16: the public home, pricing and legal pages, Sentry and PostHog. CI is red on every pull request because of new advisories in dependencies, not our code. The founder said to start building; M17 is next.
 

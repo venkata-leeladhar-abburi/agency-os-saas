@@ -2,7 +2,7 @@ import { formatPercentBp, billingInvoiceLines } from '@agency-os/core';
 import { Alert, buttonVariants, PageHeader } from '@agency-os/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { StartNotice } from '@/components/workspace/start-notice';
+import { BilledNotice, StartNotice } from '@/components/workspace/start-notice';
 import { billingPart, clientOptions, nextInvoiceNumber, projectStart, settings } from '@/lib/data';
 import { getQuote } from '@/lib/data/sales';
 import { invoiceLinesOfQuote, istDateIn } from '@/lib/data/views';
@@ -49,6 +49,9 @@ export default async function NewInvoicePage({
         }
         className="mb-4"
       />
+      <div className="mb-4 empty:hidden">
+        <BilledNotice slug={workspace} start={start} making="invoice" />
+      </div>
       <InvoiceEditor
         slug={workspace}
         clients={clients}

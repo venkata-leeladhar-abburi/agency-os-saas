@@ -336,6 +336,7 @@ describe('starting a project from a signed proposal', () => {
       scope,
       schedule: DEFAULT_SCHEDULE,
       existing: null,
+      invoice: null,
       blocked: null,
     });
 
@@ -572,6 +573,20 @@ describe('the billing plan', () => {
     const [logged] =
       await t.admin`select changes from audit_log where action = 'invoice.drafted' and subject_id = ${ids[0]!}`;
     expect(logged!.changes).toMatchObject({ subject: 'Advance, Example Website' });
+  });
+
+  it('says when the quote is billed already, until that invoice is cancelled', async () => {
+    const quoteId = await quoteWith(DEFAULT_SCHEDULE);
+    const look = () => as(owner, (tx) => projectStart(tx, { quoteId }));
+    expect((await look())!.invoice).toBeNull();
+    const id = await as(owner, (tx) =>
+      createInvoice(tx, ws, { clientId, quoteId, dueOn: '2026-11-02', items }, owner.userId, now),
+    );
+    expect((await look())!.invoice).toEqual({ id, number: null });
+    await issue(id);
+    expect((await look())!.invoice!.number).toMatch(/^OSS/);
+    await cancel(id);
+    expect((await look())!.invoice).toBeNull();
   });
 
   it('bills a part once when two people press the button together', async () => {

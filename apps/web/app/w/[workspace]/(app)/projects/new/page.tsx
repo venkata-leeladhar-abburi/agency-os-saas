@@ -1,5 +1,5 @@
 import { PageHeader } from '@agency-os/ui';
-import { StartNotice } from '@/components/workspace/start-notice';
+import { BilledNotice, StartNotice } from '@/components/workspace/start-notice';
 import { clientOptions, people, projectStart, workspaceToday, type ProjectStart } from '@/lib/data';
 import { istDateIn, typedAmount } from '@/lib/data/views';
 import { NewProjectForm } from './new-project-form';
@@ -35,6 +35,7 @@ export default async function NewProjectPage({
             : 'Start from your usual process. You can change phases later.'
         }
       />
+      <BilledNotice slug={workspace} start={start} making="project" />
       <NewProjectForm
         slug={workspace}
         clients={clients}

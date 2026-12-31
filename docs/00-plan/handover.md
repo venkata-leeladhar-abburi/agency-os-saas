@@ -2,7 +2,7 @@
 
 Read this first. It says what Agency OS is, what is built, what isn't, what to build next and how to carry on. It is written so that **any Claude account, on any computer, can continue** with no memory of earlier chats. The repository is the only shared memory: if it isn't written here or in a file this page links to, the next session won't know it.
 
-**Last updated:** 31 Dec 2026 · **Now building:** M17 Carry everything forward · **Next gate:** G3 (beta ready)
+**Last updated:** 31 Dec 2026 · **Now building:** nothing; M17 is built and in review, M18 Automations is next · **Next gate:** G3 (beta ready)
 
 ## The product in five lines
 
@@ -58,11 +58,11 @@ Checked against the code on 31 Dec 2026. Each part has its database tables, acce
 | App shell | Sidebar per role, search and commands, notifications, settings, audit log, data export (CSV and JSON), plans and limits, light and dark | Paying for a plan (Razorpay) |
 | Onboarding | Setup checklist from real records; example data loaded and removed in one click | |
 | Leads | Board, table, stages, notes, follow-ups, lost reasons, filters, saved views, CSV in and out, public enquiry form | |
-| Quotes and proposals | Quote builder with GST, proposal from a template, public link, view count, sign with an emailed code, decline, ask a question, PDFs | Code emails (Resend); stored PDFs (Storage). **Nothing carries into the project or invoice: M17** |
+| Quotes and proposals | Quote builder with GST and a payment schedule, proposal from a template, public link, view count, sign with an emailed code, decline, ask a question, PDFs | Code emails (Resend); stored PDFs (Storage). |
 | Clients | Records, contacts, GSTIN, portal invitation; a signed proposal makes the client | Files (Storage) |
-| Projects | Seven-phase or blank template, checklists, sign-offs that can't be skipped, messages with the client | Saving your own template has no screen yet |
+| Projects | Started from a client's quote or a signed proposal with everything filled in; a billing plan with one invoice per part; seven-phase or blank template, checklists, sign-offs that can't be skipped, messages with the client | Saving your own template has no screen yet |
 | Tasks and team | Board, table, calendar, my tasks, subtasks, comments, mentions, daily updates | Attachments; tasks without a project (M25) |
-| Invoices | GST, export under LUT, bill of supply, any currency, yearly numbering without gaps, part payments, pay link, reminders, PDFs | Paying online (Razorpay); proforma isn't built; TDS, receipts, credit notes (M20) |
+| Invoices | From a part of the billing plan or a quote; delete a draft, cancel an unpaid invoice; GST, export under LUT, bill of supply, any currency, yearly numbering without gaps, part payments, pay link, reminders, PDFs | Paying online (Razorpay); proforma isn't built; TDS, receipts, credit notes (M20) |
 | Client portal | Projects, sign-offs, invoices, messages, guides, account, agency colours; no password | Logo (Storage) |
 | Dashboard and Today | Money, pipeline, win rate, projects at risk, team load, today's list, daily digest | |
 | Knowledge base | Folders, nine kinds of item, private, team or client visibility, client guides | Files (Storage) |
@@ -76,7 +76,7 @@ Details for each are in `build-specs.md`.
 
 | Order | Milestone | Status |
 | --- | --- | --- |
-| 1 | **M17** Carry everything forward | **Building** |
+| 1 | **M17** Carry everything forward | **Built**, in review |
 | 2 | M18 Automations | Not started |
 | 3 | M19 Retainers and recurring invoices | Not started |
 | 4 | M20 India money: TDS, receipts, credit notes, GST export, UPI QR | Not started |
@@ -100,16 +100,21 @@ Details for each are in `build-specs.md`.
 
 Update this at the end of every session.
 
-- **31 Dec 2026:** the founder told us to start building after planning. The plan is in pull request 37 (`docs/market-teardown-and-plan`). M17 starts on `feat/m17-carry-forward`, branched from it.
+- **31 Dec 2026:** the founder told us to start building after planning. The plan is in pull request 37 (`docs/market-teardown-and-plan`). M17 is built on `feat/m17-carry-forward`, branched from it, with tests in both modes and a browser run on phone and desktop. It also carries the dependency fixes of pull request 38. The founder asked to stop after M17's pull request: **ask before starting M18.**
+- **Before M17 works on the hosted dev database:** apply migrations 0030 and 0031 (the "Migrate database" workflow).
+- **Found on the way, not fixed:** Next.js 16.4.3 has seven moderate advisories, fixed in 16.4.5; on a phone the price table's Amount column needs a sideways scroll, also on the client's proposal; a cancelled invoice's PDF doesn't say it was cancelled; text copied out of our PDFs loses letters in "ff", "fi" and "fl".
 
 ## Things that will catch you out
 
 - **Two modes.** Every screen reads either the example store (`apps/web/lib/data/example-store.ts`) or the database (`apps/web/lib/data/db/`). A feature isn't done until both work.
 - **What was signed is hashed.** `snapshot()` in `packages/db/src/sales-docs.ts` is what the client signs. Adding a key to it breaks proposals already sent, so add new keys only when they have a value.
 - **The database guards its own rules.** Issued invoices, payments, signed proposals and sign-off order are protected by triggers in the hand-written `*_rls.sql` migrations. A new column on those tables needs adding to its guard.
-- **Migrations come in pairs:** the tables (made by Drizzle, `pnpm --filter @agency-os/db generate`), then access rules by hand. The dev database has 0000 to 0029.
+- **Migrations come in pairs:** the tables (made by Drizzle, `pnpm --filter @agency-os/db generate`), then access rules by hand. The dev database has 0000 to 0029; 0030 and 0031 (M17) still need applying.
 - **New permission or table?** Also add it to the data export, search, audit log, example data and the cross-tenant tests.
 - **Sales documents are always 18% GST in the forms** (`checkLines` in `apps/web/lib/forms.ts`), though the tables hold any rate.
 - **CI stops at the dependency audit first.** When a new advisory is published, every pull request goes red before a single test runs. Fix it on its own branch.
+- **`next build` can stop after it has compiled,** with "Your version of Next.js is affected by a known security vulnerability". Run it again, or update Next.js.
+- **M17's browser test needs example mode:** `EXAMPLE_MODE=true pnpm --filter @agency-os/web exec playwright test e2e/carry-forward.spec.ts` (add `SKIP_BUILD=1` after a build). It changes the example data, so use a fresh server each time.
+- **A form with a controlled select or checkbox forgets it after a failed save,** because React resets the form. Stop the reset, as `quote-editor.tsx` does. Not checked yet: new client, workspace setup and lead import.
 - **Stale branches.** `claude/*` and `feat/m07`, `m13`, `m14`, `m15` on GitHub are older versions of work already on `main`. Don't build on them. Pull request 16 (a view per role from the home page) is still open.
 - **Never describe a feature as coming from another product,** in code, docs for users or the interface.

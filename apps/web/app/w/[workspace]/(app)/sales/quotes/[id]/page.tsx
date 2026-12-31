@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LimitedActionButton } from '@/components/workspace/limited-action';
 import { ScheduleTable } from '@/components/workspace/schedule-table';
-import { projectForQuote } from '@/lib/data/billing';
+import { invoiceRights, projectForQuote } from '@/lib/data/billing';
 import { getQuote } from '@/lib/data/sales';
 import { createProposalAction } from '../../actions';
 import { NextStep } from '../../next-step';
@@ -33,6 +33,7 @@ export default async function QuotePage({
   // A client's quote can go straight to work; a lead's needs a signed proposal first.
   const direct = !proposal && quote.clientId !== null;
   const project = direct ? await projectForQuote(quote.id, workspace) : null;
+  const canInvoice = direct && (await invoiceRights(workspace)).write;
   return (
     <div className="grid gap-6">
       <Link href={ws('/sales')} className="text-body-sm text-muted-foreground">
@@ -80,7 +81,7 @@ export default async function QuotePage({
           slug={workspace}
           project={project}
           startHref={ws(`/projects/new?quote=${quote.id}`)}
-          invoiceHref={ws(`/invoices/new?quote=${quote.id}`)}
+          invoiceHref={canInvoice ? ws(`/invoices/new?quote=${quote.id}`) : undefined}
         />
       ) : null}
       <InvoiceSummary type="Quote" number={quote.number} totals={totals} className="max-w-3xl" />

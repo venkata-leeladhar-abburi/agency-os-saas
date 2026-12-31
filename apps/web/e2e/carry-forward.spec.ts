@@ -33,28 +33,22 @@ for (const [size, device] of Object.entries(SIZES)) {
   test.describe(size, () => {
     test.use(device);
 
-    test('from a quote to the last invoice, typing nothing twice', async ({ page, context }) => {
+    test('from a quote to the first invoice, typing nothing twice', async ({ page, context }) => {
       // The quote, with a schedule that isn't the default one.
       await page.goto(`${ws}/sales/quotes/new`);
-      const forWho = page.getByLabel('For', { exact: true });
-      const options = await forWho
-        .locator('option')
-        .evaluateAll((all) =>
-          all.map((o) => ({ value: (o as HTMLOptionElement).value, label: o.textContent ?? '' })),
-        );
       // Not the first lead, so a form that forgets its choice is caught.
-      const leads = options.filter((o) => o.value.startsWith('lead:'));
-      const who = leads.at(-1)!;
-      await forWho.selectOption(who.value);
-      await page.getByLabel('Description').first().fill(`Website ${size}`);
-      await page.getByLabel(/^Rate/).first().fill('33,333.33');
+      const lead = size === 'phone' ? 'lead:orbit' : 'lead:tara';
+      const forWho = page.getByLabel(/^For/);
+      await forWho.selectOption(lead);
+      await page.getByRole('textbox', { name: 'Item' }).fill(`Website ${size}`);
+      await page.getByRole('textbox', { name: 'Rate' }).fill('33,333.33');
       await part(page, 1).getByLabel('Percent').fill('30');
       await expect(page.getByText('Total 80%. Add 20% to make 100%.')).toBeVisible();
 
       // Saving a schedule that doesn't add up says what to fix and keeps every choice.
       await page.getByRole('button', { name: 'Save quote' }).click();
       await expect(page.getByText('They need to make 100%.')).toBeVisible();
-      await expect(forWho).toHaveValue(who.value);
+      await expect(forWho).toHaveValue(lead);
       await expect(part(page, 1).getByLabel('Percent')).toHaveValue('30');
 
       await page.getByRole('button', { name: 'Add part' }).click();
@@ -73,7 +67,7 @@ for (const [size, device] of Object.entries(SIZES)) {
       // Sent, then signed by the client on the public link.
       await page.getByRole('button', { name: 'Send proposal' }).click();
       const dialog = page.getByRole('dialog');
-      await dialog.getByLabel(/email/i).fill('client@example.com');
+      await dialog.getByLabel('To', { exact: true }).fill('client@example.com');
       await dialog.getByRole('button', { name: /^Send/ }).click();
       const link = await dialog.getByLabel('Link for the client').inputValue();
       const client = await context.newPage();
@@ -94,7 +88,7 @@ for (const [size, device] of Object.entries(SIZES)) {
       await sound(page);
       await page.getByRole('link', { name: 'Start the project' }).click();
       await page.waitForURL(/\/projects\/new\?proposal=/);
-      await expect(page.getByLabel('Name', { exact: true })).not.toHaveValue('');
+      await expect(page.getByLabel(/^Project name/)).not.toHaveValue('');
       await expect(page.getByLabel(/^Budget/)).toHaveValue(/33,?333\.33/);
       await sound(page);
       await page.getByRole('button', { name: 'Create project' }).click();
@@ -127,7 +121,7 @@ for (const [size, device] of Object.entries(SIZES)) {
       await page.getByRole('button', { name: /^Issue/ }).click();
       await page.waitForURL(/\/invoices\/(?!new)[\w-]+$/);
       await page.getByRole('button', { name: 'Cancel invoice' }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Cancel invoice' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel invoice' }).click();
       await expect(page.getByText('This invoice was cancelled')).toBeVisible();
       await page.goto(`${ws}/projects/clinic-web`);
       await expect(
@@ -136,3 +130,30 @@ for (const [size, device] of Object.entries(SIZES)) {
     });
   });
 }
+
+test('the client’s approval readies the last part, and the invoices come to the quote', async ({
+  page,
+}) => {
+  const project = `${ws}/projects/clinic-web`;
+  const billing = page.locator('#billing');
+  const bill = async (name: string) => {
+    await billing.getByRole('link', { name: `Create invoice for ${name}` }).click();
+    await page.getByRole('button', { name: /^Issue/ }).click();
+    await page.waitForURL(/\/invoices\/(?!new)[\w-]+$/);
+    await page.goto(project);
+  };
+  await page.goto(project);
+  await bill('Designs approved');
+  await expect(billing.getByRole('link', { name: /Create invoice/ })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Request approval' }).click();
+  await expect(page.getByRole('button', { name: 'Request approval' })).toBeHidden();
+  await page.goto('/p/one-stop/as/mitra');
+  await page.goto('/p/one-stop/projects/clinic-web');
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page.getByText(/Approved/).first()).toBeVisible();
+
+  await page.goto(project);
+  await bill('Before launch');
+  await expect(billing).toContainText('₹70,800.00 of ₹70,800.00 invoiced');
+});

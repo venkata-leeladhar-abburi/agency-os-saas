@@ -58,6 +58,35 @@ export function StartNotice({ slug, start }: { slug: string; start: ProjectStart
   );
 }
 
+/** The quote is billed already: say so before a second invoice, or a plan that bills it again. */
+export function BilledNotice({
+  slug,
+  start,
+  making,
+}: {
+  slug: string;
+  start: ProjectStart | null;
+  making: 'project' | 'invoice';
+}) {
+  if (!start?.invoice) return null;
+  const { id, number } = start.invoice;
+  return (
+    <Alert
+      tone="warning"
+      title={`Quote ${start.quoteNumber} already has ${number ? `invoice ${number}` : 'a draft invoice'}`}
+      action={
+        <Link href={`/w/${slug}/invoices/${id}`} className={buttonVariants({})}>
+          {number ? 'Open invoice' : 'Open draft'}
+        </Link>
+      }
+    >
+      {making === 'project'
+        ? `The project’s billing plan covers the whole quote, so it would bill this work again. ${number ? 'Cancel that invoice first if it hasn’t been paid.' : 'Delete that draft first.'}`
+        : 'Check that this invoice doesn’t bill the same work again.'}
+    </Alert>
+  );
+}
+
 function Action({ href, children }: { href: string; children: string }) {
   return (
     <Link href={href} className={buttonVariants({ variant: 'primary' })}>

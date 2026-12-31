@@ -15,7 +15,7 @@ import {
   type ProposalBlock,
   type TemplatePhase,
 } from '@agency-os/core';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { AccountError, call } from './accounts';
 import type { Tx } from './client';
@@ -30,9 +30,10 @@ import {
   clientContacts,
   clients,
   gates,
+  invoices,
   leads,
-  phases,
   phaseTemplates,
+  phases,
   profiles,
   projectMembers,
   projects,
@@ -138,6 +139,8 @@ export type ProjectStart = {
   /** With the default template; createProject settles it for the template picked. */
   schedule: PaymentSchedule;
   existing: { id: string; name: string } | null;
+  /** An invoice that already bills this quote; a project's plan would bill it again. */
+  invoice: { id: string; number: string | null } | null;
   blocked: 'no_client' | 'not_signed' | 'declined' | null;
 };
 
@@ -181,6 +184,12 @@ export async function projectStart(
       .where(eq(leads.id, quote.leadId));
     clientName = lead?.company ?? lead?.name ?? '';
   }
+  const [invoice] = await tx
+    .select({ id: invoices.id, number: invoices.number })
+    .from(invoices)
+    .where(and(eq(invoices.quoteId, quoteId), ne(invoices.status, 'cancelled')))
+    .orderBy(asc(invoices.createdAt))
+    .limit(1);
   const first = quote.items[0]?.description ?? `Quote ${quote.number}`;
   return {
     quoteId,
@@ -201,6 +210,7 @@ export async function projectStart(
       SEVEN_PHASES.key,
     ),
     existing: await projectForQuote(tx, quoteId),
+    invoice: invoice ?? null,
     blocked:
       quote.status === 'declined' || proposal?.status === 'declined'
         ? 'declined'

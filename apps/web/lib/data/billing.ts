@@ -43,6 +43,8 @@ export type ProjectStart = {
   schedule: PaymentSchedule;
   /** The project already started from this quote. */
   existing: { id: string; name: string } | null;
+  /** An invoice that already bills this quote; a project's plan would bill it again. */
+  invoice: { id: string; number: string | null } | null;
   blocked: 'no_client' | 'not_signed' | 'declined' | null;
 };
 
@@ -104,6 +106,7 @@ function exampleStart({ proposalId, quoteId }: StartFrom): ProjectStart | null {
   const totals = quoteTotals(quote, s.settings);
   const scope = proposal?.blocks.find((b) => b.type === 'scope');
   const existing = s.projects.find((p) => p.quoteId === quote.id);
+  const invoice = s.invoices.find((i) => i.quoteId === quote.id && !i.cancelled);
   const clientName = client?.name ?? quote.recipient;
   return {
     quoteId: quote.id,
@@ -120,6 +123,7 @@ function exampleStart({ proposalId, quoteId }: StartFrom): ProjectStart | null {
         : { included: quote.lines.map((l) => l.description), excluded: [] },
     schedule: scheduleFor(quote.schedule, totals, 'seven_phases'),
     existing: existing ? { id: existing.id, name: existing.name } : null,
+    invoice: invoice ? { id: invoice.id, number: invoice.number } : null,
     blocked:
       proposal?.status === 'declined'
         ? 'declined'

@@ -247,6 +247,26 @@ describe('an invoice from a quote without a project', () => {
     issue: false,
     reminders: true,
   };
+  it('says when the quote is billed already, until that invoice is gone', async () => {
+    const from = { quoteId: 'q-saffron' };
+    expect((await projectStart(from))!.invoice).toBeNull();
+    const { quote, totals } = (await getQuote('q-saffron'))!;
+    const id = await createInvoice({
+      clientId: 'saffron',
+      quoteId: quote.id,
+      currency: 'INR',
+      dueOn: '2099-01-31',
+      lines: checkLines(invoiceLinesOfQuote(quote, totals), 'INR').lines,
+      exchangeRate: null,
+      reminders: true,
+      issue: true,
+    });
+    const { invoice } = (await getInvoice(id))!;
+    expect((await projectStart(from))!.invoice).toEqual({ id, number: invoice.number });
+    await cancelInvoice(id);
+    expect((await projectStart(from))!.invoice).toBeNull();
+  });
+
   it('keeps the quote, and refuses another client’s or one a project bills', async () => {
     const id = await createInvoice({ ...invoice, quoteId: 'q-saffron' });
     expect((await getInvoice(id))!.invoice.quoteId).toBe('q-saffron');
