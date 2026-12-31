@@ -12,10 +12,11 @@ flowchart LR
   G1 --> P2[Hi-fi prototype<br/>+ usability round R2]
   P2 --> G2{G2<br/>design<br/>approval}
   G2 --> P3[Build R0 + R1<br/>M5–M16]
-  P3 --> G3{G3<br/>beta ready}
-  G3 --> P4[Beta: One Stop +<br/>5–10 agencies]
+  P3 --> W1[Wave 1: Connected<br/>M17–M21]
+  W1 --> G3{G3<br/>beta ready}
+  G3 --> P4[Beta: One Stop +<br/>5–10 agencies<br/>while we build<br/>waves 2 and 3, M22–M36]
   P4 --> G4{G4<br/>launch}
-  G4 --> N[R2 … R7<br/>one cycle each]
+  G4 --> N[After launch:<br/>marketplace, apps]
 ```
 
 Research (G0) runs alongside M0 to M3: setting up the repo and the design system in code does not depend on its results. Nothing after G1 starts without the founder's approval of the gate before it.
@@ -27,8 +28,8 @@ Research (G0) runs alongside M0 to M3: setting up the repo and the design system
 | **G0 Research** | Interview and survey readout; assumptions A1 to A6 answered; roadmap changes | `../01-research/assumptions.md` pass lines; or the founder waives G0 in writing (recorded in `decisions.md`) | Synthesis template filled from the founder's notes; proposed PRD and roadmap edits |
 | **G1 System and wireframes** | Design system in code (Storybook) matches the approved reference; wireframes of every MVP screen; tree test result | Tree test first-click success ≥ 80% on primary labels; every component has all states; contrast check green | Storybook link, `/prototype` link, screenshot set, list of differences from the reference |
 | **G2 Design approval** | Hi-fi prototype of every MVP screen (S01 to S42 in R0/R1 scope), light and dark, phone and desktop; usability round R2 | ≥ 80% task success on T1 to T10; no blocker issues; SEQ ≥ 5.5 | Prototype link, test script, findings and fixes |
-| **G3 Beta ready** | R0 + R1 built; One Stop has run real work on it for 2 weeks; CA has reviewed invoices; legal documents ready; security review done | All PRD acceptance criteria; CI green; performance budgets met; no open critical or high findings | Release notes, checklist results, known issues |
-| **G4 Launch** | Beta results: activation, retention, SUS, support load | Activation ≥ 60% of beta workspaces within 7 days; SUS ≥ 75; no data or money incident | Beta report, launch checklist, pricing page |
+| **G3 Beta ready** | R0 + R1 and wave 1 (M17 to M21) built; One Stop has run real work on it for 2 weeks; CA has reviewed invoices; legal documents ready; security review done | All PRD acceptance criteria; CI green; performance budgets met; no open critical or high findings | Release notes, checklist results, known issues |
+| **G4 Launch** | Waves 2 and 3 (M22 to M36) built; beta results: activation, retention, SUS, support load | Activation ≥ 60% of beta workspaces within 7 days; SUS ≥ 75; no data or money incident | Beta report, launch checklist, pricing page |
 
 The founder approves by replying "Approve G1" (and so on) in the session, or on the pull request. Claude records the approval and date in `decisions.md`.
 
@@ -58,12 +59,60 @@ Each milestone is one or a few pull requests. Size: one to three Claude Code ses
 
 Built-in content (phase template, pipeline defaults, proposal template, invoice defaults, onboarding, empty states, notifications, plan limits) comes from `../02-product/defaults-and-content.md`; the tax and money unit tests start from `../04-engineering/tax-test-cases.md`.
 
-After G4, each release (R2 to R7 in `../02-product/roadmap.md`) runs the same loop at a smaller scale: short spec → wireframes → founder check → build → test → release.
+## Milestones after the core (M17 to M36)
+
+Added 31 December 2026 (D-077, proposed; confirm in open question 25). Built **one at a time, in this order**. Each one is a short spec, screens in the design system, the build, tests, then a pull request. Automation numbers refer to `../02-product/automations.md`. Size: S is one session, M is two or three, L is more and splits into several pull requests. **How to build each one is in `build-specs.md`.**
+
+### Wave 1: Connected (before G3)
+
+| # | Milestone | What we build | Joins | Size | Done when | Needs from the founder |
+| --- | --- | --- | --- | --- | --- | --- |
+| M17 | Carry everything forward | Payment schedule on quotes and proposals (parts by percent; due on signing, on a phase's approval, or on a date). A billing plan on the project. Quote to invoice. Proposal to project with budget, dates and scope. Invoice linked to its phase. "Next" on every record | Quote, proposal, project, phase, invoice | M | From a signed proposal, the project and every invoice are made without retyping a field; the billing plan always adds up to the quote's total, tested to the paisa | Default schedule (27) |
+| M18 | Automations | Events, rules and runs; Settings, Automations; Ready for you in Today. Automations 3 to 5, 8 to 10, 13, 15 to 17 | Everything above | L | Signing in the test gives a client, project, draft advance invoice and waiting portal invite; the same event run twice changes nothing; every automation can be switched off | Which act alone (27) |
+| M19 | Retainers and recurring invoices | Amount, billing day, start, end, pause; drafts on the day; monthly recurring revenue on the dashboard; price change from a date; automation 28 | Client, project, invoice | M | A year of billing days in a test gives 12 correct invoices with gapless numbers, including the 31st and a pause | |
+| M20 | India money, complete | TDS on a payment and its certificate; receipts; "I've paid" with proof; credit notes; GST return export; UPI QR on the PDF; automations 25 to 27 and 29 | Invoice, payment, portal, reminders | M | An invoice paid less TDS shows as settled and reminders stop; the export matches the invoices to the paisa | CA review (10) |
+| M21 | Files, questionnaires, client to-dos | Files on every record; questionnaire templates by service, with uploads; a to-do list for the client in the portal; automations 11 and 12 | Storage, portal, project, knowledge base | L | A client answers and uploads from a phone; the project shows what is still missing | Supabase Storage (7) |
+
+**M16 and its checks still close wave 1.** One Stop can start using the core as soon as the keys in question 7 are set; it doesn't wait for M17 to M21.
+
+### Wave 2: The whole agency (during the beta, after G3)
+
+| # | Milestone | What we build | Joins | Size | Done when | Needs from the founder |
+| --- | --- | --- | --- | --- | --- | --- |
+| M22 | Requests and changes | Clients raise requests in the portal; included or extra; allowance per retainer; an extra becomes a priced change the client approves; automations 18 and 19 | Portal, task, billing plan, retainer | L | A request becomes approved, billed work without retyping, and the allowance is right at the month's end | |
+| M23 | Meetings | Booking page with your hours; Google Calendar and Meet; agenda and notes on the record; reminders; automation 2 | Lead, client, project, Today | M | A lead books, both calendars show it with a Meet link, and it's on the lead | Google Cloud project |
+| M24 | Time, costs and profit | One-tap timer and manual time; cost and bill rates; expenses; contractor payouts; profit per project, client and retainer; cash forecast from the billing plan and retainers; automation 22 | Task, project, invoice, team | L | Profit for the test project matches a hand calculation; a member never sees cost rates | |
+| M25 | Tasks that run themselves | Tasks from the phase checklist; repeats; tasks without a project; estimates and start dates; workload per person; automation 14 | Phase template, team, Today | M | A new project opens with its tasks assigned, and workload shows who has room | |
+| M26 | Documents | NDA, service agreement and scope of work from templates with your clauses; signing as proposals do; weekly status report; automation 21 | Client, proposal, project, portal | L | A signed proposal fills the agreement; the report drafts from real work | Lawyer's templates (11) |
+| M27 | Renewals and care plans | Domains, hosting, certificates and licences per client with dates; care plan on a retainer; automation 30 | Client, retainer, invoice | S | A domain 30 days from expiry gives a notice and a draft renewal invoice, once | |
+| M28 | Feedback on the work | Comments pinned on images and PDFs; versions; resolved list; feedback becomes tasks | File, sign-off, task, portal | M | A client pins a comment on a phone and the team sees it as a task | |
+| M29 | Handoff | Handoff page (links, stack, files, guides); logins shared through an encrypted vault, shown once; acceptance certificate; automations 31 and 34 | Project, files, knowledge base, invoice | L | A client accepts and downloads everything; the server can't read a stored login | |
+| M30 | People | Attendance, leave and approvals, holidays, payslips | Team, workload, payouts | M | Approved leave lowers that week's workload; only HR and owners see pay | |
+
+### Wave 3: Faster, everywhere (before G4)
+
+| # | Milestone | What we build | Joins | Size | Done when | Needs from the founder |
+| --- | --- | --- | --- | --- | --- | --- |
+| M31 | AI first drafts | Quote from a brief, proposal, follow-up, status report, notes to tasks (20), replies; always labelled, edited and sent by a person; uses only that workspace's records and knowledge base | Everything | L | Every draft shows what it used; nothing is sent without a person; one workspace's data never reaches another's draft | Provider and budget (29) |
+| M32 | AI connector and API | A connector so an assistant can read and draft with your permissions; API keys; outgoing webhooks | Core services | M | A connected assistant can do no more than the person who connected it, and each action is in the audit log | |
+| M33 | WhatsApp | Sign-offs, invoices, reminders and receipts by WhatsApp, with consent and email as the fallback | Notifications, automations | M | One message per event, never without consent; delivery shows on the record | Meta business account (28) |
+| M34 | Leads from everywhere | Meta, Google Ads and IndiaMART leads; a web address for any other form; duplicates joined; automation 6 | Lead | M | A test lead from each source arrives once with its source | Accounts to test with |
+| M35 | On the phone, on your domain | Installable app with notifications; the portal on the agency's own domain | Portal, notifications | M | Installs on Android and iPhone; a sign-off notification opens the right page | |
+| M36 | The next client | Reviews tied to finished projects; public profile and "How we work"; case studies with the client's consent; referral links; automations 32 and 33 | Handoff, knowledge base, lead | L | A finished project gives a review on the profile, and a referral arrives as a lead with its source | Badge rules (6) |
+
+### Every milestone from M17
+
+- Works from the record before it. **No field the user already entered is asked for again.**
+- Adds its automations to the catalogue, with a setting and a test that running one twice changes nothing.
+- Appears in the palette, the data export, the audit log, the example data and the right roles.
+- Is checked in a browser signed in, in light and dark, on a phone and on a desktop.
+
+After G4, what's left in `../02-product/roadmap.md` runs the same loop: short spec → wireframes → founder check → build → test → release.
 
 ## How Claude works on its own
 
 **Start of every session**
-1. Read `CLAUDE.md`, then `progress.md`, then the docs for the current milestone.
+1. Read `CLAUDE.md`, then `handover.md`, `progress.md` and the milestone's spec in `build-specs.md`.
 2. Check `open-questions.md` for answers the founder has added.
 3. Pull the latest `main`; create the milestone branch.
 
@@ -100,5 +149,7 @@ After G4, each release (R2 to R7 in `../02-product/roadmap.md`) runs the same lo
 | GST mistakes | Pure, fully tested tax module; CA review blocks G3 |
 | Data leaking between agencies | RLS on every table, cross-tenant tests in CI |
 | Scope creep in R1 | PRD out-of-scope list; new ideas go to the roadmap, not the milestone |
+| Launch waits for too much | One milestone at a time, each usable alone. At every wave's end the founder can move the launch line earlier (question 25) |
+| Automations annoy clients or bill wrongly | Anything that reaches a client or makes a bill asks first; one message a day; never twice (`../02-product/automations.md`) |
 | A generic-looking UI | Approved design system; visual checks against `design/` at every UI milestone |
 | Long autonomous runs drifting | `progress.md` each session; gates; small PRs |

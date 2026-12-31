@@ -20,6 +20,6 @@ This repository starts as a **build pack**: the research, product spec, design s
 
 ## Status
 
-Planning complete (25 October 2026). Next: gate G0 (research) and milestone M0 (repo setup). Live status in `docs/00-plan/progress.md`.
+Being built. What works, what is left and how to continue: `docs/00-plan/handover.md`.
 
 © One Stop Solutions.

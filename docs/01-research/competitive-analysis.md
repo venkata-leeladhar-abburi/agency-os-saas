@@ -1,5 +1,7 @@
 # Competitive analysis
 
+> **Updated by `market-teardown-2026-12.md` (31 Dec 2026).** This October review missed Clienter, an Indian product covering most of the same journey at a lower price. Read the handoff, reviews, India money and positioning parts below together with its corrections.
+
 Based on public pages reviewed on 25 October 2026 (see `desk-research.md` for sources). "Seen" means the vendor's page shows it; "not seen" means we didn't find it on the pages reviewed. It does not mean the product lacks it. Re-check with free trials during the design phase.
 
 ## Coverage of the Agency OS journey

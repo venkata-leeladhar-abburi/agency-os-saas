@@ -95,6 +95,18 @@ erDiagram
 | `exchange_rates` | `on_date`, `base`, `quote`, `rate`, `source` | Daily fetch; the user can override the rate on an invoice |
 | `webhook_events` | `provider`, `event_id` (unique), `type`, `payload jsonb`, `received_at`, `processed_at`, `error` | Idempotency for every webhook |
 
+### Planned for wave 1 (M17 to M21)
+
+Shapes to start from; each milestone's pull request settles the details. Every table has `workspace_id` and RLS.
+
+| Milestone | Tables and columns | Notes |
+| --- | --- | --- |
+| M17 | `quotes.payment_schedule`, `projects.quote_id`, `projects.scope`, `billing_items`, `invoices.phase_id` | Exact shapes in `../00-plan/build-specs.md`. The last part takes the rounding, so parts always add up to the total |
+| M18 | `events`, `automation_settings`, `automation_runs` | `../02-product/automations.md`; unique on (`workspace_id`, `automation`, `event_id`) |
+| M19 | `retainers` (`client_id`, `project_id`, `amount_minor`, `billing_day`, `starts_on`, `ends_on`, `paused_at`), `retainer_periods` | One period, one invoice; day 31 bills on the month's last day |
+| M20 | `payments.tds_minor`, `tds_certificates`, `payment_claims`, `credit_notes`, `credit_note_items` | Settled = received + TDS + credit. Credit notes have their own series |
+| M21 | `files`, `forms`, `form_responses`, `client_todos` | `files` as already specified above |
+
 ## Tax logic (packages/core/tax)
 
 Pure functions, unit-tested for every case below. A chartered accountant reviews the outputs and the invoice template before launch (blocking).

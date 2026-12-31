@@ -45,7 +45,7 @@ HoneyBook AI (drafts, recaps, notetaker), Bonsai MCP, Teamwork AI agents and MCP
 HoneyBook (30 days), Bonsai (7), Plutio (7), Productive and Teamwork (14) offer trials. Assembly and Zoho Invoice offer free plans. Contra is free to join.
 *Implication:* the deck's "free forever" profile, marketplace listing and free tools is a strong top of funnel, as long as the free plan has clear limits (open question Q1).
 
-**F8. Handoff isn't presented as a product feature.**
+**F8. Handoff isn't presented as a product feature.** *(Corrected 31 Dec 2026: Clienter documents a handoff package and a vault. See `market-teardown-2026-12.md`.)*
 None of the pages reviewed shows a handoff package (repo, stack sheet, URLs, credentials vault, acceptance certificate).
 *Implication:* a likely differentiator for software and web agencies. Validate that clients and agencies feel this pain (A6).
 

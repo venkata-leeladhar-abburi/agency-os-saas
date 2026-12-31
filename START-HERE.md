@@ -1,3 +1,5 @@
+> **The build is well under way.** To continue it, read [`docs/00-plan/handover.md`](docs/00-plan/handover.md). The page below is how the project was first set up.
+
 # Start here
 
 Three steps to go from this pack to Claude Code building Agency OS.

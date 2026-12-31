@@ -534,3 +534,26 @@ Add new decisions below this line, numbered D-018 onward. Record gate approvals 
 - **Links in emails:** `NEXT_PUBLIC_APP_URL`, else the deployment's own `VERCEL_URL`, so previews don't send relative links (`lib/app-url.ts`).
 - **Prototype:** `/prototype` is hidden on the production domain unless `PROTOTYPE_PUBLIC=1` (open on previews and locally for round R2). It was public.
 
+
+### D-077 Three waves before launch, joins first
+**Status:** Building started with M17 (the founder, 31 Dec 2026: "after planning start working on features building"). The launch line is still open question 25 · **Date:** 31 Dec 2026
+- **Context:** the founder wants one platform with everything an agency needs, simple and automated, at launch. The market teardown (`../01-research/market-teardown-2026-12.md`) found a direct Indian rival at a lower price, and showed that our own records stop handing over after a proposal is signed.
+- **Decision:** milestones M17 to M36 in `build-plan.md`, one at a time, in three waves: Connected (before G3), The whole agency, and Faster and everywhere (both before G4). Themes R0 to R7 keep their numbers. The marketplace, team chat, native apps, e-invoicing and accounting sync move after launch.
+- **Not decided here:** prices (question 26).
+- **Consequences:** launch comes later than with the R1 scope alone; the beta still starts after wave 1, and One Stop can start as soon as the keys are set. G3 and G4 now name the waves they include.
+
+### D-078 Automations are switches in plain words, not a builder
+**Status:** Building with the proposed defaults; the founder can change them (question 27) · **Date:** 31 Dec 2026
+- **Decision:** a fixed catalogue (`../02-product/automations.md`), each with Do it, Ask me first or Off. Anything that reaches a client or makes a bill asks first. Events are written with the change, rules are pure functions in `packages/core`, runs are recorded once per event.
+- **Why:** builders need setting up, and most agencies of 2 to 20 people have nobody to do it. This is our judgement, to be checked in the beta.
+- **Consequences:** less freedom at first. A custom rule editor can sit on the same events later.
+
+### D-079 Payment schedules are percents, split so GST adds up exactly
+**Status:** Accepted, reversible · **Date:** 31 Dec 2026
+- **Context:** a quote's parts become separate tax invoices. GST is rounded on each, so parts split the obvious way can miss the quote's total by a few paise, and an invoice may not carry an invented rounding.
+- **Decision:** a schedule is 1 to 6 percents that add up to 100. Each line's taxable value is split in steps at which its GST is a whole number of paise (₹1 for 18%), and the last part takes the rest. The parts then equal the quote to the paisa, and each invoice's tax is worked out on its own value.
+- **Consequences:** a part can differ from its exact percent by under a rupee for each line. Fixed amounts are left out: they would have to be changed to be split.
+
+### D-080 The repository is the shared memory between accounts
+**Status:** Accepted · **Date:** 31 Dec 2026
+- **Decision:** `handover.md` says what is built, what isn't and how to continue, and is updated at the end of every session; `build-specs.md` holds how to build each milestone. Nothing that matters stays only in a chat.

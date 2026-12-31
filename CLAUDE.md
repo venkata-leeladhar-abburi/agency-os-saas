@@ -4,7 +4,7 @@ Agency OS is a SaaS for agencies and freelancers: get found, win the work, deliv
 
 ## Before you start any work
 
-1. Read `docs/00-plan/progress.md` (where we are) and `docs/00-plan/build-plan.md` (milestones, gates, how to work).
+1. Read `docs/00-plan/handover.md` first: what is built, what isn't, what to build next. The founder works from several Claude accounts, so the repository is the only shared memory. Then `docs/00-plan/progress.md` (latest entry), `docs/00-plan/build-plan.md` (milestones, gates, how to work) and, from M17, the milestone's spec in `docs/00-plan/build-specs.md`.
 2. Check `docs/00-plan/open-questions.md` for new answers from the founder.
 3. Read the docs for the milestone you are on (the build plan names them).
 
@@ -46,4 +46,4 @@ Templates, defaults, empty states, notification copy and plan limits come from `
 
 ## End of every session
 
-Update `docs/00-plan/progress.md` (done, next, blockers), add decisions to `docs/00-plan/decisions.md`, push the branch and open or update the pull request with screenshots (light and dark, phone and desktop) and test results.
+Update "Where we are" and the tables in `docs/00-plan/handover.md`, and `docs/00-plan/progress.md` (done, next, blockers), add decisions to `docs/00-plan/decisions.md`, push the branch and open or update the pull request with screenshots (light and dark, phone and desktop) and test results.

@@ -2,6 +2,8 @@
 
 **Goal:** an agency can take a lead to a paid, delivered milestone in Agency OS, and its client can follow, approve and pay from a phone. One Stop Solutions runs its own projects on it before anyone else does.
 
+**What comes next:** M17 to M36 in `../00-plan/build-plan.md` (31 Dec 2026, D-077), joined up as described in `automations.md`.
+
 **Out of scope for the MVP:** marketplace, public profiles, the full Playbook library (R2), document studio beyond proposals and quotes (R4), time tracking and HR (R4), handoff package (R5), AI drafts (R6), native apps (R7).
 
 Every story follows the UX rulebook (`../03-design/ux-principles.md`): each screen has empty, loading, error and no-permission states; there is one primary action; destructive actions need confirmation and everything else gets undo; it works with a keyboard and on a phone. These are part of every acceptance criterion and aren't repeated below.
