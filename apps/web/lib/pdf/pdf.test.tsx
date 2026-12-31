@@ -3,6 +3,7 @@ import { cancelInvoice, getInvoice, settings } from '../data';
 import { resetExampleStore } from '../data/example-store';
 import { portalInvoice } from '../data/portal';
 import { acceptProposal, getProposal, getQuote, proposalHash, startSigning } from '../data/sales';
+import { extractPdfText } from './extract-text';
 import { InvoicePdf } from './invoice';
 import { ProposalPdf } from './proposal';
 import { QuotePdf } from './quote';
@@ -26,6 +27,7 @@ async function render(el: React.ReactElement) {
   const text = bytes.toString('latin1');
   return {
     res,
+    bytes,
     head: text.slice(0, 5),
     // pdfkit writes page objects uncompressed.
     pages: text.match(/\/Type \/Page\b/g)?.length ?? 0,
@@ -92,6 +94,46 @@ describe('PDFs', () => {
           )
         ).pages,
       ).toBe(1);
+  });
+
+  it('keeps every letter when its text is copied, in both fonts and every weight', async () => {
+    const words = 'Office staff workflow, affluent efficient offline first -> fjord';
+    const f = (await getInvoice('inv-14'))!;
+    const line = { ...f.totals.lines[0]!, description: words, sac: words };
+    const invoice = await render(
+      <InvoicePdf
+        {...f}
+        totals={{ ...f.totals, lines: [line] }}
+        brand={{ ...pdfBrand(f.settings), name: words }}
+      />,
+    );
+    // Long text wraps, so compare without the breaks between lines.
+    const flat = (s: string) => s.replace(/\s+/g, '');
+    const copied = flat(extractPdfText(invoice.bytes));
+    // The agency's name, the line, and its SAC in Geist Mono.
+    expect(copied.split(flat(words)).length - 1).toBeGreaterThanOrEqual(3);
+    expect(copied).toContain('TAXINVOICE');
+
+    const q = (await getQuote('q-northwind'))!;
+    const s = await settings();
+    const quote = { ...q.quote, lines: [{ ...q.quote.lines[0]!, description: words }] };
+    const totals = { ...q.totals, lines: [{ ...q.totals.lines[0]!, description: words }] };
+    const doc = <QuotePdf quote={quote} totals={totals} settings={s} brand={pdfBrand(s)} />;
+    expect(flat(extractPdfText((await render(doc)).bytes))).toContain(flat(words));
+
+    const p = (await getProposal('p-northwind'))!;
+    const proposal = (
+      <ProposalPdf
+        proposal={{ ...p.proposal, title: words }}
+        quote={p.quote}
+        totals={p.totals}
+        status={p.status}
+        settings={p.settings}
+        brand={pdfBrand(p.settings)}
+        currentHash={proposalHash(p.proposal, p.quote)}
+      />
+    );
+    expect(flat(extractPdfText((await render(proposal)).bytes))).toContain(flat(words));
   });
 
   it('adds the signing record page once a proposal is signed', async () => {

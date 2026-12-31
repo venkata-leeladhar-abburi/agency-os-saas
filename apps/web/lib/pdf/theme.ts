@@ -25,6 +25,9 @@ export function pdfStyles(c: PdfColours) {
   return StyleSheet.create({
     page: {
       fontFamily: 'Geist',
+      // No joined letters (ff, fi, fl): some readers copy only the first letter of each, so
+      // "office" pastes as "ofice". Every Text on the page inherits this.
+      fontFeatureSettings: { liga: 0 },
       fontSize: 9.5,
       color: c.text,
       paddingTop: 40,
