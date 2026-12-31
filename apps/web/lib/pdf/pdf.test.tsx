@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getInvoice, settings } from '../data';
+import { cancelInvoice, getInvoice, settings } from '../data';
 import { resetExampleStore } from '../data/example-store';
 import { portalInvoice } from '../data/portal';
 import { acceptProposal, getProposal, getQuote, proposalHash, startSigning } from '../data/sales';
@@ -49,6 +49,26 @@ describe('PDFs', () => {
     expect(pages).toBe(1);
     expect(res.headers.get('content-type')).toBe('application/pdf');
     expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('says when an invoice was cancelled, and stops asking for payment', async () => {
+    const id = 'inv-15';
+    const words = async () => {
+      const found = (await getInvoice(id))!;
+      const props = { ...found, brand: pdfBrand(found.settings) };
+      expect((await render(<InvoicePdf {...props} />)).pages).toBe(1);
+      return JSON.stringify(InvoicePdf(props), (_, v: unknown) =>
+        typeof v === 'bigint' ? String(v) : v,
+      );
+    };
+    const before = await words();
+    expect(before).toContain('Pay by bank transfer');
+    expect(before).not.toContain('Cancelled');
+    await cancelInvoice(id);
+    const after = await words();
+    expect(after).toContain('"Cancelled"');
+    expect(after).toContain('This invoice was cancelled.');
+    expect(after).not.toContain('Pay by bank transfer');
   });
 
   it('renders a draft invoice and a quote', async () => {

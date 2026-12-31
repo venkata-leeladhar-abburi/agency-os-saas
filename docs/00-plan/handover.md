@@ -102,7 +102,7 @@ Update this at the end of every session.
 
 - **31 Dec 2026:** the founder told us to start building after planning. The plan is in pull request 37 (`docs/market-teardown-and-plan`). M17 is built on `feat/m17-carry-forward`, branched from it, with tests in both modes and a browser run on phone and desktop. It also carries the dependency fixes of pull request 38. The founder asked to stop after M17's pull request: **ask before starting M18.**
 - **Before M17 works on the hosted dev database:** apply migrations 0030 and 0031 (the "Migrate database" workflow).
-- **Found on the way, not fixed:** Next.js 16.4.3 has seven moderate advisories, fixed in 16.4.5; on a phone the price table's Amount column needs a sideways scroll, also on the client's proposal; a cancelled invoice's PDF doesn't say it was cancelled; text copied out of our PDFs loses letters in "ff", "fi" and "fl".
+- **Found on the way, not fixed:** text copied out of our PDFs loses letters in "ff", "fi" and "fl".
 
 ## Things that will catch you out
 
@@ -113,7 +113,7 @@ Update this at the end of every session.
 - **New permission or table?** Also add it to the data export, search, audit log, example data and the cross-tenant tests.
 - **Sales documents are always 18% GST in the forms** (`checkLines` in `apps/web/lib/forms.ts`), though the tables hold any rate.
 - **CI stops at the dependency audit first.** When a new advisory is published, every pull request goes red before a single test runs. Fix it on its own branch.
-- **`next build` can stop after it has compiled,** with "Your version of Next.js is affected by a known security vulnerability". Run it again, or update Next.js.
+- **`next build` can stop after it has compiled,** with "Your version of Next.js is affected by a known security vulnerability". Update Next.js on its own branch (last done 31 Dec 2026, to 16.4.5).
 - **M17's browser test needs example mode:** `EXAMPLE_MODE=true pnpm --filter @agency-os/web exec playwright test e2e/carry-forward.spec.ts` (add `SKIP_BUILD=1` after a build). It changes the example data, so use a fresh server each time.
 - **A form with a controlled select or checkbox forgets it after a failed save,** because React resets the form. Stop the reset, as `quote-editor.tsx` does. Not checked yet: new client, workspace setup and lead import.
 - **Stale branches.** `claude/*` and `feat/m07`, `m13`, `m14`, `m15` on GitHub are older versions of work already on `main`. Don't build on them. Pull request 16 (a view per role from the home page) is still open.

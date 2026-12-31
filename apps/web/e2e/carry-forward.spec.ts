@@ -24,6 +24,13 @@ async function sound(page: Page) {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(wider).toBeLessThanOrEqual(0);
+  // Amounts must not hide behind a sideways scroll inside a table either.
+  const cut = await page.evaluate(() =>
+    [...document.querySelectorAll('table')]
+      .filter((t) => t.parentElement && t.scrollWidth > t.parentElement.clientWidth)
+      .map((t) => t.innerText.slice(0, 80)),
+  );
+  expect(cut).toEqual([]);
 }
 
 const main = (page: Page) => page.getByRole('main');

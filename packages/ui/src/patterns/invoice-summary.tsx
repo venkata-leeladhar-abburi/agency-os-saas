@@ -108,17 +108,18 @@ export function InvoiceSummary({
           </Badge>
         ) : null}
       </div>
-      <div className="overflow-x-auto">
+      {/* Where it is narrow (a phone), quantity and rate move under the item, so the amount fits. */}
+      <div className="@container overflow-x-auto">
         <table className="w-full border-collapse text-body">
           <thead>
             <tr className="border-b border-border text-caption text-muted-foreground">
               <th scope="col" className="pb-2 text-left font-medium">
                 {labels?.item ?? 'Item'}
               </th>
-              <th scope="col" className="pb-2 pl-3 text-right font-medium">
+              <th scope="col" className="pb-2 pl-3 text-right font-medium @max-md:hidden">
                 {labels?.qty ?? 'Qty'}
               </th>
-              <th scope="col" className="pb-2 pl-3 text-right font-medium">
+              <th scope="col" className="pb-2 pl-3 text-right font-medium @max-md:hidden">
                 {labels?.rate ?? 'Rate'}
               </th>
               <th scope="col" className="pb-2 pl-3 text-right font-medium">
@@ -136,9 +137,14 @@ export function InvoiceSummary({
                       {labels?.sac ?? 'SAC'} {line.sac}
                     </span>
                   ) : null}
+                  <span className="block text-body-sm text-muted-foreground tabular-nums @md:hidden">
+                    {String(line.quantity)} × {fmt(line.rateMinor)}
+                  </span>
                 </td>
-                <td className="py-2.5 pl-3 text-right tabular-nums">{String(line.quantity)}</td>
-                <td className="py-2.5 pl-3 text-right whitespace-nowrap tabular-nums">
+                <td className="py-2.5 pl-3 text-right tabular-nums @max-md:hidden">
+                  {String(line.quantity)}
+                </td>
+                <td className="py-2.5 pl-3 text-right whitespace-nowrap tabular-nums @max-md:hidden">
                   {fmt(line.rateMinor)}
                 </td>
                 <td className="py-2.5 pl-3 text-right whitespace-nowrap tabular-nums">
