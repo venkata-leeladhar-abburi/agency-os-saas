@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { acceptInvitation, createWorkspace, inviteMember } from '../src/accounts';
 import { withUser, type Session } from '../src/client';
+import { createRetainer } from '../src/retainers';
 import { createClient } from '../src/clients';
 import { createInvoice } from '../src/invoices';
 import { createLead } from '../src/leads';
@@ -34,6 +35,7 @@ const OLD_POLICIES = [
   `alter policy invoices_select on invoices using (can_invoice(workspace_id, project_id, 'invoices.read'))`,
   // Added with the fast policy (M17); the per-row check it has to agree with.
   `alter policy billing_items_select on billing_items using (can_invoice(workspace_id, project_id, 'invoices.read'))`,
+  `alter policy retainers_select on retainers using (can_invoice(workspace_id, project_id, 'invoices.read'))`,
   `alter policy activities_select on activities using (is_member(workspace_id) and activity_visible(workspace_id, subject_type, subject_id))`,
   `alter policy comments_select on comments using (is_member(workspace_id) and activity_visible(workspace_id, subject_type, subject_id))`,
   `alter policy pipeline_stages_select on pipeline_stages using (is_member(workspace_id))`,
@@ -72,6 +74,7 @@ const TABLES = [
   'invoices',
   'invoice_items',
   'billing_items',
+  'retainers',
   'activities',
   'comments',
   'pipeline_stages',
@@ -196,6 +199,23 @@ beforeAll(async () => {
           tx,
           w,
           { clientId: a, projectId, dueOn: '2026-12-01', items: [item] },
+          s.userId,
+        );
+      for (const projectId of [pa, null])
+        await createRetainer(
+          tx,
+          w,
+          {
+            clientId: a,
+            projectId,
+            name: 'Example retainer',
+            billingDay: 1,
+            every: 'month',
+            timing: 'advance',
+            first: 'days',
+            startsOn: '2026-11-01',
+            lines: [{ description: 'Care', quantity: '1', rateMinor: 100_000n, taxRateBp: 1800 }],
+          },
           s.userId,
         );
     });

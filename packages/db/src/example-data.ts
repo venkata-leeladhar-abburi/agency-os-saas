@@ -10,6 +10,7 @@ import { createInvoice, localDate } from './invoices';
 import { createKnowledgeFolder, createKnowledgeItem } from './knowledge';
 import { createLead, listStages } from './leads';
 import { createProject } from './projects';
+import { createRetainer } from './retainers';
 import { clients, knowledgeItems, leads } from './schema';
 import { createTask } from './tasks';
 
@@ -43,8 +44,8 @@ export async function hasExampleData(tx: Tx, workspaceId: string) {
 }
 
 /**
- * Loads the example leads, a client with a project and tasks, a draft invoice, and two knowledge
- * base folders with three items (one a guide shared with the example client), all marked as
+ * Loads the example leads, a client with a project and tasks, a draft invoice, a retainer, and two
+ * knowledge base folders with three items (one a guide shared with the example client), all marked as
  * examples. Owners and admins only; nothing happens if examples are already there.
  */
 export async function loadExampleData(
@@ -165,6 +166,32 @@ export async function loadExampleData(
     },
     actorId,
     now,
+  );
+  added++;
+  // A retainer from the first of this month. Its drafts are examples too, so they're never issued.
+  await createRetainer(
+    tx,
+    workspaceId,
+    {
+      clientId,
+      name: 'Website care',
+      billingDay: 1,
+      every: 'month',
+      timing: 'advance',
+      first: 'days',
+      startsOn: `${today.slice(0, 7)}-01`,
+      lines: [
+        {
+          description: 'Website care: updates, backups and small changes',
+          sac: '998313',
+          quantity: '1',
+          rateMinor: 1_500_000n,
+          taxRateBp: 1800,
+        },
+      ],
+      isExample: true,
+    },
+    actorId,
   );
   added++;
 

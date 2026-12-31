@@ -88,7 +88,13 @@ DECLARE
   r retainers;
   v_row retainer_prices;
 BEGIN
-  IF TG_OP = 'DELETE' THEN v_row := OLD; ELSE v_row := NEW; END IF;
+  IF TG_OP = 'DELETE' THEN
+    -- Gone with its workspace.
+    IF NOT EXISTS (SELECT 1 FROM workspaces WHERE id = OLD.workspace_id) THEN RETURN OLD; END IF;
+    v_row := OLD;
+  ELSE
+    v_row := NEW;
+  END IF;
   SELECT * INTO r FROM retainers WHERE id = v_row.retainer_id FOR UPDATE;
   IF r.id IS NULL THEN
     -- Gone with its retainer.

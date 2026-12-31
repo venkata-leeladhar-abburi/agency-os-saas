@@ -61,7 +61,7 @@ describe('example data in a real workspace', () => {
     await expect(as(member, (tx) => loadExampleData(tx, ws, member.userId))).rejects.toMatchObject({
       code: 'no_access',
     });
-    expect(await as(owner, (tx) => loadExampleData(tx, ws, owner.userId))).toBe(15);
+    expect(await as(owner, (tx) => loadExampleData(tx, ws, owner.userId))).toBe(16);
     expect(await as(owner, (tx) => loadExampleData(tx, ws, owner.userId))).toBe(0);
     expect(await as(owner, (tx) => hasExampleData(tx, ws))).toBe(true);
     expect(await count('leads')).toBe(4);
@@ -70,6 +70,7 @@ describe('example data in a real workspace', () => {
     expect(await count('phases')).toBe(7);
     expect(await count('tasks')).toBe(3);
     expect(await count('invoices')).toBe(1);
+    expect(await count('retainers')).toBe(1);
     const [inv] = await t.admin`select status, number from invoices where workspace_id = ${ws}`;
     expect(inv).toMatchObject({ status: 'draft', number: null });
     expect(await count('knowledge_folders')).toBe(2);
@@ -143,17 +144,18 @@ describe('example data in a real workspace', () => {
       'the folder Client onboarding',
       'the project Website redesign',
     ]);
-    // Leads, example tasks, the draft invoice, knowledge items, the guides folder.
-    expect(result.removed).toBe(4 + 3 + 1 + 3 + 1);
+    // Leads, example tasks, the draft invoice, the retainer, knowledge items, the guides folder.
+    expect(result.removed).toBe(4 + 3 + 1 + 1 + 3 + 1);
     expect(await count('leads')).toBe(0);
     expect(await count('tasks')).toBe(0);
     expect(await count('invoices')).toBe(0);
+    expect(await count('retainers')).toBe(0);
     expect(await count('activities')).toBe(0);
     const [own] = await t.admin`select id from invoices where id = ${mine}`;
     expect(own).toBeTruthy();
     const [logged] =
       await t.admin`select changes from audit_log where workspace_id = ${ws} and action = 'example.removed'`;
-    expect(logged!.changes).toMatchObject({ removed: 12 });
+    expect(logged!.changes).toMatchObject({ removed: 13 });
     expect(await count('knowledge_items')).toBe(0);
     expect(await count('knowledge_folders')).toBe(1);
     const [shares] =

@@ -71,7 +71,7 @@ run('example data on the database', () => {
     });
     expect(await onboardingFor(member)).toMatchObject({ canManageExamples: false });
     await expect(loadExamplesFor(member)).rejects.toMatchObject({ code: 'no_access' });
-    expect(await loadExamplesFor(owner)).toBe(15);
+    expect(await loadExamplesFor(owner)).toBe(16);
 
     const leads = await leadList(owner);
     expect(leads.map((l) => l.company).sort()).toEqual([

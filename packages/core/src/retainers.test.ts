@@ -35,7 +35,7 @@ const terms = (t: Partial<RetainerTerms> = {}): RetainerTerms => ({
 });
 const line = (rateMinor: bigint, quantity = '1'): RetainerLine => ({
   description: 'Social media management',
-  sac: '998365',
+  sac: '998361',
   quantity,
   rateMinor,
   taxRateBp: 1800,
