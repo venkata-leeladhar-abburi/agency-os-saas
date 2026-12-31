@@ -38,7 +38,7 @@ Updated by Claude at the end of every working session. The founder can read this
 | M14 | Client portal | Built | [#14](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/14) | On the database (D-058). Waits: Razorpay, Resend, Storage. |
 | M15 | Dashboard and Today | Built | | On the database (D-057). |
 | M16 | Hardening | In progress | | Security part 1 and speed done. Left: public home, pricing and legal pages, Sentry, PostHog, signed-in browser run, security scan, two weeks of real use (`build-specs.md`). |
-| M17 | Carry everything forward | Built | In review | Payment schedules, projects from a quote or signed proposal, billing plans, an invoice per part (D-079, D-081). Waits: migrations 0030 and 0031 on the dev database. |
+| M17 | Carry everything forward | Built | [#39](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/39) | Payment schedules, projects from a quote or signed proposal, billing plans, an invoice per part (D-079, D-081). Waits: migrations 0030 and 0031 on the dev database. |
 | M18 to M21 | Wave 1: Connected | Planned | | Added 31 Dec 2026 (D-077). |
 | M22 to M36 | Waves 2 and 3 | Planned | | After G3; both before G4 (question 25). |
 

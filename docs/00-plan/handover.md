@@ -76,7 +76,7 @@ Details for each are in `build-specs.md`.
 
 | Order | Milestone | Status |
 | --- | --- | --- |
-| 1 | **M17** Carry everything forward | **Built**, in review |
+| 1 | **M17** Carry everything forward | **Built**, in review: pull request 39 |
 | 2 | M18 Automations | Not started |
 | 3 | M19 Retainers and recurring invoices | Not started |
 | 4 | M20 India money: TDS, receipts, credit notes, GST export, UPI QR | Not started |
