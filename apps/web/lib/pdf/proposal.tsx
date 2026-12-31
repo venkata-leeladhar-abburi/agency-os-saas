@@ -5,6 +5,7 @@ import { Document, Page, Text, View } from '@react-pdf/renderer';
 import type { Proposal, Quote, WorkspaceSettings } from '../data/types';
 import { istTime, PROPOSAL_STATUS_LABELS, type ProposalView } from '../data/views';
 import { PdfFooter, PdfHeader, PdfLines, type PdfBrand } from './parts';
+import { PdfSchedule } from './schedule';
 import { pdfColours, pdfStyles, type PdfStyles } from './theme';
 
 function Section({
@@ -131,6 +132,9 @@ export function ProposalPdf({
               return (
                 <Section key={i} s={s} title={b.heading}>
                   <PdfLines s={s} c={c} totals={totals} />
+                  {quote.schedule ? (
+                    <PdfSchedule s={s} c={c} schedule={quote.schedule} totals={totals} />
+                  ) : null}
                 </Section>
               );
             case 'sign':

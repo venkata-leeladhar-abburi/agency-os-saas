@@ -5,6 +5,7 @@ import {
   formatMoney,
   formatQuoteNumber,
   PROPOSAL_VALIDITY_DAYS,
+  scheduleTerms,
   SEVEN_PHASES,
   standardProposal,
 } from '@agency-os/core';
@@ -172,6 +173,7 @@ export async function createQuote(input: QuoteInput, slug?: string): Promise<str
     validUntil: input.validUntil,
     lines: input.lines,
     discountMinor: input.discountMinor,
+    schedule: input.schedule,
     createdAt: new Date().toISOString(),
   });
   lead?.activities.unshift(activity('created', 'made a quote'));
@@ -203,6 +205,9 @@ export async function createProposal(quoteId: string, slug?: string): Promise<st
       quoteId,
       scope: quote.lines.map((l) => l.description),
       phases: SEVEN_PHASES.phases.map((p) => ({ name: p.name, clientSignOff: Boolean(p.gate) })),
+      paymentTerms: quote.schedule
+        ? scheduleTerms(quote.schedule, s.settings.paymentTermsDays)
+        : null,
     }),
     token: randomBytes(16).toString('base64url'),
     views: 0,
@@ -301,8 +306,8 @@ export async function proposalByToken(
 }
 
 /**
- * SHA-256 of what the client agrees to: the proposal's text and the quote's lines and
- * prices. Stored with the signature, printed on the signed PDF's audit page.
+ * SHA-256 of what the client agrees to: the proposal's text and the quote's lines, prices and
+ * payment schedule. Stored with the signature, printed on the signed PDF's audit page.
  */
 export function proposalHash(p: Proposal, quote: Quote | null): string {
   const version = {
@@ -316,6 +321,8 @@ export function proposalHash(p: Proposal, quote: Quote | null): string {
       discountMinor: quote.discountMinor,
       country: quote.country,
       stateCode: quote.stateCode,
+      // Only when there is one, so proposals signed before schedules keep their fingerprint.
+      ...(quote.schedule ? { schedule: quote.schedule } : {}),
     },
   };
   const json = JSON.stringify(version, (_k, v) => (typeof v === 'bigint' ? v.toString() : v));

@@ -19,7 +19,11 @@ import { istDate } from '@/lib/data/views';
 import { checkProposalText, checkQuote, checkSend, fields, type Errors } from '@/lib/forms';
 import type { FormState } from '@/lib/form-state';
 
-export type QuoteFormState = FormState & { lineErrors?: Record<number, Errors> };
+export type QuoteFormState = FormState & {
+  lineErrors?: Record<number, Errors>;
+  /** By part of the payment schedule. */
+  partErrors?: Record<number, Errors>;
+};
 
 /** The words for an error the database raised; anything else is a real failure. */
 function shown(error: unknown): string {
@@ -39,7 +43,13 @@ export async function createQuoteAction(
     clientIds: clients.map((c) => c.id),
     today: istDate(new Date()),
   });
-  if (!checked.ok) return { errors: checked.errors, lineErrors: checked.lineErrors, values: f };
+  if (!checked.ok)
+    return {
+      errors: checked.errors,
+      lineErrors: checked.lineErrors,
+      partErrors: checked.partErrors,
+      values: f,
+    };
   const limit =
     (await planLimit(slug, 'quotes_per_month')) ??
     (f.intent === 'proposal' ? await planLimit(slug, 'proposals_per_month') : null);

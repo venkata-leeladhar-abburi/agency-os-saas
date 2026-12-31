@@ -15,6 +15,7 @@ import {
   reminderStates,
   winRate,
 } from '@agency-os/core';
+import { AccountError } from '@agency-os/db';
 import type {
   ClientInput,
   InvoiceInput,
@@ -23,6 +24,13 @@ import type {
   ProjectInput,
   SettingsInput,
 } from '../forms';
+import {
+  addExampleBilling,
+  addExampleInvoice,
+  checkInvoiceQuote,
+  exampleProjectStart,
+  takeInvoiceNumber,
+} from './billing';
 import { ctxFor } from './ctx';
 import * as dbInvoices from './db/invoices';
 import * as dbPeople from './db/people';
@@ -59,6 +67,16 @@ export type WorkspaceSummary = {
 export const EXAMPLE_SLUG = 'one-stop';
 export { EXAMPLE_USER } from './shared';
 export { people } from './team';
+export {
+  billingPart,
+  createInvoiceFromPart,
+  invoiceRights,
+  projectBilling,
+  projectForQuote,
+  projectStart,
+  workspaceToday,
+} from './billing';
+export type { ProjectStart } from './billing';
 
 export function exampleWorkspace(): WorkspaceSummary {
   return {
@@ -249,6 +267,7 @@ function clientMoney(client: Client) {
   let outstanding = 0n;
   let quoted = 0n;
   for (const inv of store().invoices.filter((i) => i.clientId === client.id)) {
+    if (inv.cancelled) continue;
     const totals = invoiceTotals(inv, client, store().settings);
     if (!inv.number) {
       quoted += totals.total.amountMinor;
@@ -437,14 +456,20 @@ export async function getProject(id: string, slug?: string) {
 export async function createProject(input: ProjectInput, slug?: string): Promise<string> {
   const ctx = await ctxFor(slug);
   if (ctx) return dbWork.createProjectFor(ctx, input);
+  const start = input.quoteId || input.proposalId ? exampleProjectStart(input) : null;
   const id = newId('project');
   store().projects.unshift({
     id,
     name: input.name,
-    clientId: input.clientId,
+    clientId: start?.clientId ?? input.clientId,
     lead: input.lead,
     template: input.template,
-    phase: 0,
+    // A signed proposal is the first phase's sign-off, as in the database.
+    phase: start?.proposalId && input.template === 'seven_phases' ? 1 : 0,
+    currency: start?.currency ?? 'INR',
+    quoteId: start?.quoteId ?? null,
+    proposalId: start?.proposalId ?? null,
+    scope: start?.scope ?? null,
     budgetMinor: input.budgetMinor,
     usedMinor: 0n,
     startOn: input.startOn,
@@ -454,6 +479,7 @@ export async function createProject(input: ProjectInput, slug?: string): Promise
     activities: [activity('created', 'started the project')],
     createdAt: new Date().toISOString(),
   });
+  if (start) addExampleBilling({ id, template: input.template }, start.quoteId);
   return id;
 }
 
@@ -524,6 +550,20 @@ async function exampleGetInvoice(id: string) {
     ...view,
     settings: store().settings,
     reminders: invoiceReminders(inv, view.state.status === 'paid'),
+    ...exampleInvoiceSource(inv),
+  };
+}
+
+/** The project an invoice belongs to and the part of its billing plan it bills. */
+function exampleInvoiceSource(inv: Invoice): {
+  project: { id: string; name: string } | null;
+  part: { label: string; percentBp: number } | null;
+} {
+  const project = store().projects.find((p) => p.id === inv.projectId);
+  const part = store().billingItems.find((b) => b.id === inv.billingItemId);
+  return {
+    project: project ? { id: project.id, name: project.name } : null,
+    part: part ? { label: part.label, percentBp: part.percentBp } : null,
   };
 }
 
@@ -533,36 +573,28 @@ async function exampleNextInvoiceNumber(): Promise<string> {
   return formatInvoiceNumber(s.settings.invoicePrefix, new Date(), s.invoiceSequence + 1);
 }
 
-function issueNumber(): string {
+/**
+ * Deletes a draft or cancels an issued invoice. Either way the part of the billing plan it was
+ * for can be billed again.
+ */
+function exampleCancelInvoice(id: string): 'deleted' | 'cancelled' {
   const s = store();
-  s.invoiceSequence += 1;
-  return formatInvoiceNumber(s.settings.invoicePrefix, new Date(), s.invoiceSequence);
+  const inv = s.invoices.find((i) => i.id === id);
+  if (!inv) throw new AccountError('invoice_not_found');
+  if (inv.payments.length) throw new AccountError('invoice_has_payments');
+  for (const part of s.billingItems) if (part.invoiceId === id) part.invoiceId = null;
+  if (!inv.number) {
+    s.invoices = s.invoices.filter((i) => i.id !== id);
+    return 'deleted';
+  }
+  inv.cancelled = true;
+  inv.billingItemId = null;
+  return 'cancelled';
 }
 
-async function exampleCreateInvoice(input: InvoiceInput): Promise<string> {
-  const id = newId('inv');
-  const today = istDate(new Date());
-  store().invoices.unshift({
-    id,
-    number: input.issue ? issueNumber() : null,
-    clientId: input.clientId,
-    currency: input.currency,
-    issuedOn: input.issue ? today : null,
-    dueOn: input.dueOn,
-    lines: input.lines,
-    exchangeRate: input.exchangeRate,
-    payments: [],
-    reminders: input.reminders,
-    remindersSent: [],
-    payToken: randomBytes(16).toString('base64url'),
-    createdAt: new Date().toISOString(),
-  });
-  return id;
-}
-
-/** Where each reminder for an issued invoice stands today; null for drafts. */
+/** Where each reminder for an issued invoice stands today; null for drafts and cancelled ones. */
 export function invoiceReminders(inv: Invoice, paid: boolean, now = new Date()) {
-  if (!inv.issuedOn) return null;
+  if (!inv.issuedOn || inv.cancelled) return null;
   return reminderStates(
     reminderSchedule({ issuedOn: inv.issuedOn, dueOn: inv.dueOn }),
     inv.remindersSent,
@@ -573,7 +605,7 @@ export function invoiceReminders(inv: Invoice, paid: boolean, now = new Date()) 
 /** A new pay link: the old one stops working at once (for a link sent to the wrong person). */
 async function exampleNewPayLink(id: string): Promise<string | null> {
   const inv = store().invoices.find((i) => i.id === id);
-  if (!inv?.number) return null;
+  if (!inv?.number || inv.cancelled) return null;
   inv.payToken = randomBytes(16).toString('base64url');
   return inv.number;
 }
@@ -586,7 +618,7 @@ async function exampleSetInvoiceReminders(id: string, on: boolean) {
 async function exampleIssueInvoice(id: string) {
   const inv = store().invoices.find((i) => i.id === id);
   if (!inv || inv.number) return;
-  inv.number = issueNumber();
+  inv.number = takeInvoiceNumber();
   inv.issuedOn = istDate(new Date());
 }
 
@@ -649,7 +681,7 @@ export type Overview = {
 function exampleOverview(): Overview {
   const s = store();
   return {
-    invoices: s.invoices.map(invoiceView),
+    invoices: s.invoices.map((inv) => ({ ...invoiceView(inv), cancelled: inv.cancelled })),
     leads: s.leads,
     quotes: s.quotes.length,
     projects: s.projects.map((project) => ({ project })),
@@ -865,8 +897,15 @@ export async function nextInvoiceNumber(slug?: string): Promise<string> {
 }
 
 export async function createInvoice(input: InvoiceInput, slug?: string): Promise<string> {
+  if (input.quoteId) await checkInvoiceQuote(input.quoteId, input.clientId, slug);
   const ctx = await ctxFor(slug);
-  return ctx ? dbInvoices.createInvoiceFor(ctx, input) : exampleCreateInvoice(input);
+  return ctx ? dbInvoices.createInvoiceFor(ctx, input) : addExampleInvoice(input);
+}
+
+/** Deletes a draft, or cancels an issued invoice that has no payments (its number stays used). */
+export async function cancelInvoice(id: string, slug?: string): Promise<'deleted' | 'cancelled'> {
+  const ctx = await ctxFor(slug);
+  return ctx ? dbInvoices.cancelInvoiceFor(ctx, id) : exampleCancelInvoice(id);
 }
 
 export async function issueInvoice(id: string, slug?: string) {

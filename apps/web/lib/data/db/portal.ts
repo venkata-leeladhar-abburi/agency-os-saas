@@ -185,6 +185,10 @@ function invoiceOf(i: PortalInvoiceFull): Invoice {
     id: i.id,
     number: i.number,
     clientId: i.clientId,
+    // What the agency made it from isn't sent to the client's portal.
+    projectId: null,
+    quoteId: null,
+    billingItemId: null,
     currency: i.currency,
     issuedOn: i.issueOn,
     dueOn: i.dueOn,

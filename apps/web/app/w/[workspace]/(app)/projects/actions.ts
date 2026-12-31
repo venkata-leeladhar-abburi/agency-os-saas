@@ -3,7 +3,14 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { AccountError } from '@agency-os/db';
-import { clientOptions, createProject, people, requestGate, teamMessage } from '@/lib/data';
+import {
+  clientOptions,
+  createProject,
+  people,
+  projectStart,
+  requestGate,
+  teamMessage,
+} from '@/lib/data';
 import { checkProject, fields } from '@/lib/forms';
 import type { FormState } from '@/lib/form-state';
 
@@ -15,16 +22,39 @@ function shown(error: unknown): string {
 
 export async function createProjectAction(
   slug: string,
+  from: { proposalId?: string; quoteId?: string } | null,
   _prev: FormState,
   form: FormData,
 ): Promise<FormState> {
   const f = fields(form);
-  const ids = (await clientOptions(slug)).map((c) => c.id);
-  const checked = checkProject(f, ids, await people(slug));
+  // Read again here: the client, currency, scope and billing plan never come from the form.
+  const start = from ? await projectStart(from, slug) : null;
+  if (from && !start?.clientId)
+    return {
+      message: new AccountError(start ? 'quote_no_client' : 'quote_not_found').message,
+      values: f,
+    };
+  const team = await people(slug);
+  const checked = start?.clientId
+    ? checkProject({ ...f, clientId: start.clientId }, [start.clientId], team, start.currency)
+    : checkProject(
+        f,
+        (await clientOptions(slug)).map((c) => c.id),
+        team,
+      );
   if (!checked.ok) return { errors: checked.errors, values: f };
   let id: string;
   try {
-    id = await createProject(checked.value, slug);
+    id = await createProject(
+      start
+        ? {
+            ...checked.value,
+            quoteId: start.quoteId,
+            proposalId: start.proposalId ?? undefined,
+          }
+        : checked.value,
+      slug,
+    );
   } catch (error) {
     return { message: shown(error), values: f };
   }

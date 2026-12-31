@@ -3,6 +3,7 @@
 import { canExport, exportWorkspace } from '@agency-os/db';
 import type { ExportSource } from '../export';
 import { asMember, type WorkspaceCtx } from '../../server/workspace';
+import { billingRowsFor } from './billing';
 import { snapshot } from './snapshot';
 
 /**
@@ -14,7 +15,12 @@ export async function exportSource(
 ): Promise<Omit<ExportSource, 'knowledge'> | null> {
   if (!(await asMember(ctx, (tx) => canExport(tx, ctx.workspaceId)))) return null;
   const s = await snapshot(ctx);
-  return { ...s, projects: s.projects.map((p) => p.project) };
+  const projects = s.projects.map((p) => p.project);
+  const billing = await billingRowsFor(
+    ctx,
+    projects.map((p) => p.id),
+  );
+  return { ...s, projects, billing };
 }
 
 /** Every table as JSON (secrets left out; money in minor units, as strings), or null if not allowed. */

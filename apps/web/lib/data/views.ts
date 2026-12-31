@@ -5,9 +5,13 @@ import {
   formatDate,
   formatMoney,
   LEAD_SOURCE_LABELS,
+  minorDigits,
+  toDecimalString,
+  type BillingState,
   type InvoiceTotals,
   type ProposalBlock,
 } from '@agency-os/core';
+import type { LineFields } from '../forms';
 import type { Client, Invoice, Lead, Proposal, Quote, StageId, WorkspaceSettings } from './types';
 import { STAGES } from './types';
 
@@ -150,13 +154,16 @@ export type InvoiceState = {
 };
 
 export function invoiceState(
-  invoice: Pick<Invoice, 'number' | 'dueOn' | 'payments' | 'currency'>,
+  invoice: Pick<Invoice, 'number' | 'dueOn' | 'payments' | 'currency' | 'cancelled'>,
   totalMinor: bigint,
   now = new Date(),
 ): InvoiceState {
   const paidMinor = invoice.payments.reduce((sum, p) => sum + p.amountMinor, 0n);
   const dueMinor = totalMinor - paidMinor;
   if (!invoice.number) return { status: 'draft', statusText: 'Draft', paidMinor, dueMinor };
+  // Nothing is owed on a cancelled invoice. The lists show it as quiet as a draft.
+  if (invoice.cancelled)
+    return { status: 'draft', statusText: 'Cancelled', paidMinor, dueMinor: 0n };
   if (dueMinor <= 0n) return { status: 'paid', statusText: 'Paid', paidMinor, dueMinor: 0n };
   const lateBy = daysBetween(invoice.dueOn, istDate(now));
   if (lateBy > 0) {
@@ -187,6 +194,40 @@ export const DOCUMENT_TYPE_LABELS: Record<InvoiceTotals['documentType'], string>
   tax_invoice: 'Tax invoice',
   export_invoice: 'Export invoice',
   bill_of_supply: 'Bill of supply',
+};
+
+/** An amount as someone would type it in a form: "90000", or "1200.50". */
+export function typedAmount(minor: bigint, currency: string): string {
+  return toDecimalString(minor, minorDigits(currency)).replace(/\.0+$/, '');
+}
+
+/**
+ * A quote's lines as an invoice form starts with them. With a discount, each is one line at what
+ * it comes to after it, because an invoice has no discount for the whole document.
+ */
+export function invoiceLinesOfQuote(quote: Quote, totals: InvoiceTotals): LineFields[] {
+  const discounted =
+    quote.discountMinor > 0n || quote.lines.some((l) => (l.discountMinor ?? 0n) > 0n);
+  const lines = discounted
+    ? totals.lines
+        .filter((l) => l.taxableMinor > 0n)
+        .map((l) => ({ ...l, quantity: 1, rateMinor: l.taxableMinor }))
+    : quote.lines;
+  return lines.map((l) => ({
+    description: l.description,
+    sac: l.sac ?? '',
+    quantity: String(l.quantity),
+    rate: typedAmount(l.rateMinor, quote.currency),
+  }));
+}
+
+/** Where a part of a project's billing plan stands, in words. */
+export const BILLING_STATE_LABELS: Record<BillingState, string> = {
+  later: 'Later',
+  ready: 'Ready to bill',
+  draft: 'Draft',
+  sent: 'Sent',
+  paid: 'Paid',
 };
 
 /** Budget used as a whole percentage, capped at 100 for the bar. */

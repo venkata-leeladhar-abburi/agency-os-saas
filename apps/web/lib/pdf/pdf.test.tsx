@@ -58,13 +58,20 @@ describe('PDFs', () => {
     );
     const q = (await getQuote('q-northwind'))!;
     const s = await settings();
-    expect(
-      (
-        await render(
-          <QuotePdf quote={q.quote} totals={q.totals} settings={s} brand={pdfBrand(s)} />,
-        )
-      ).pages,
-    ).toBe(1);
+    // With its payment schedule, and without one as on older quotes.
+    for (const schedule of [q.quote.schedule, null])
+      expect(
+        (
+          await render(
+            <QuotePdf
+              quote={{ ...q.quote, schedule }}
+              totals={q.totals}
+              settings={s}
+              brand={pdfBrand(s)}
+            />,
+          )
+        ).pages,
+      ).toBe(1);
   });
 
   it('adds the signing record page once a proposal is signed', async () => {
@@ -108,7 +115,7 @@ describe('PDFs', () => {
 });
 
 describe('proposalHash', () => {
-  it('changes when the price or the text changes', async () => {
+  it('changes when the price, the text or the payment schedule changes', async () => {
     const f = (await getProposal('p-northwind'))!;
     const hash = proposalHash(f.proposal, f.quote);
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
@@ -116,5 +123,6 @@ describe('proposalHash', () => {
     const cheaper = { ...f.quote, discountMinor: f.quote.discountMinor + 100n };
     expect(proposalHash(f.proposal, cheaper)).not.toBe(hash);
     expect(proposalHash({ ...f.proposal, title: 'Other' }, f.quote)).not.toBe(hash);
+    expect(proposalHash(f.proposal, { ...f.quote, schedule: null })).not.toBe(hash);
   });
 });

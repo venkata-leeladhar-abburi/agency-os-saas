@@ -4,8 +4,11 @@ import { buttonVariants, InvoiceSummary } from '@agency-os/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LimitedActionButton } from '@/components/workspace/limited-action';
+import { ScheduleTable } from '@/components/workspace/schedule-table';
+import { projectForQuote } from '@/lib/data/billing';
 import { getQuote } from '@/lib/data/sales';
 import { createProposalAction } from '../../actions';
+import { NextStep } from '../../next-step';
 
 export async function generateMetadata({
   params,
@@ -27,6 +30,9 @@ export default async function QuotePage({
   if (!found) notFound();
   const { quote, totals, proposal } = found;
   const ws = (p: string) => `/w/${workspace}${p}`;
+  // A client's quote can go straight to work; a lead's needs a signed proposal first.
+  const direct = !proposal && quote.clientId !== null;
+  const project = direct ? await projectForQuote(quote.id, workspace) : null;
   return (
     <div className="grid gap-6">
       <Link href={ws('/sales')} className="text-body-sm text-muted-foreground">
@@ -58,17 +64,29 @@ export default async function QuotePage({
             >
               Open proposal
             </Link>
-          ) : (
+          ) : project ? null : (
             <LimitedActionButton
               action={createProposalAction.bind(null, workspace, quote.id)}
               slug={workspace}
+              variant={direct ? 'secondary' : 'primary'}
             >
               Make a proposal
             </LimitedActionButton>
           )}
         </div>
       </div>
+      {direct ? (
+        <NextStep
+          slug={workspace}
+          project={project}
+          startHref={ws(`/projects/new?quote=${quote.id}`)}
+          invoiceHref={ws(`/invoices/new?quote=${quote.id}`)}
+        />
+      ) : null}
       <InvoiceSummary type="Quote" number={quote.number} totals={totals} className="max-w-3xl" />
+      {quote.schedule ? (
+        <ScheduleTable schedule={quote.schedule} totals={totals} className="max-w-3xl" />
+      ) : null}
     </div>
   );
 }

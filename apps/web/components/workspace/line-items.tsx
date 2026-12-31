@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney, formatPercentBp, type InvoiceLineInput } from '@agency-os/core';
 import { Plus, Trash } from '@phosphor-icons/react';
 import { Button, IconButton, Input } from '@agency-os/ui';
 import { useState } from 'react';
@@ -7,7 +8,8 @@ import type { Errors, LineFields } from '@/lib/forms';
 
 export const BLANK_LINE: LineFields = { description: '', sac: '998314', quantity: '1', rate: '' };
 
-const SYMBOL: Record<string, string> = {
+/** The sign before an amount being typed. */
+export const SYMBOL: Record<string, string> = {
   INR: '₹',
   USD: '$',
   GBP: '£',
@@ -112,5 +114,67 @@ export function LineItems({
         </Button>
       </div>
     </fieldset>
+  );
+}
+
+/** Lines that come from the quote: shown as they will be billed, at each line's own GST rate. */
+export function FixedLines({
+  lines,
+  currency,
+  gst,
+}: {
+  lines: InvoiceLineInput[];
+  currency: string;
+  /** Whether GST is charged: an export under a LUT has none, whatever the line's rate. */
+  gst: boolean;
+}) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-4">
+      <table className="w-full border-collapse text-body">
+        <caption className="pb-3 text-left text-body-sm font-medium">
+          Lines
+          <span className="block font-normal text-muted-foreground">
+            They come from the quote, so they can’t be changed here.
+          </span>
+        </caption>
+        <thead>
+          <tr className="border-b border-border text-caption text-muted-foreground">
+            <th scope="col" className="pb-2 text-left font-medium">
+              Item
+            </th>
+            {gst ? (
+              <th scope="col" className="pb-2 pl-3 text-right font-medium">
+                GST
+              </th>
+            ) : null}
+            <th scope="col" className="pb-2 pl-3 text-right font-medium">
+              {gst ? 'Before GST' : 'Amount'}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((line, i) => (
+            <tr key={i} className="border-b border-border align-top last:border-0">
+              <th scope="row" className="py-2.5 text-left font-medium [overflow-wrap:anywhere]">
+                {line.description}
+                {line.sac ? (
+                  <span className="block font-mono text-mono-sm font-normal text-muted-foreground">
+                    SAC {line.sac}
+                  </span>
+                ) : null}
+              </th>
+              {gst ? (
+                <td className="py-2.5 pl-3 text-right tabular-nums">
+                  {formatPercentBp(line.taxRateBp)}
+                </td>
+              ) : null}
+              <td className="py-2.5 pl-3 text-right whitespace-nowrap tabular-nums">
+                {formatMoney(line.rateMinor, currency)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

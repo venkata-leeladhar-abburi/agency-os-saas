@@ -1,7 +1,13 @@
 import { Flag } from '@phosphor-icons/react/dist/ssr';
-import { formatDate, type InvoiceTotals, type ProposalBlock } from '@agency-os/core';
+import {
+  formatDate,
+  type InvoiceTotals,
+  type PaymentSchedule,
+  type ProposalBlock,
+} from '@agency-os/core';
 import { Badge, InvoiceSummary } from '@agency-os/ui';
 import { AgencyMark } from '@/components/brand/brand';
+import { ScheduleTable } from '@/components/workspace/schedule-table';
 import type { ReactNode } from 'react';
 
 function Section({
@@ -38,6 +44,7 @@ export function ProposalDocument({
   logoUrl = null,
   validUntil,
   totals,
+  schedule = null,
   forClient,
   signSlot,
 }: {
@@ -46,6 +53,8 @@ export function ProposalDocument({
   logoUrl?: string | null;
   validUntil: string;
   totals: InvoiceTotals;
+  /** The quote's payment schedule, shown under the price; quotes made before schedules have none. */
+  schedule?: PaymentSchedule | null;
   forClient?: boolean;
   /** What goes in the "Accept and sign" block: the signing panel, or a note in the preview. */
   signSlot?: ReactNode;
@@ -148,6 +157,7 @@ export function ProposalDocument({
             return (
               <Section key={key} title={b.heading}>
                 <InvoiceSummary type="Quote" totals={totals} />
+                {schedule ? <ScheduleTable schedule={schedule} totals={totals} /> : null}
               </Section>
             );
           case 'sign':

@@ -44,7 +44,9 @@ function ownProject(clientId: string, projectId: string): Project | null {
 function ownInvoice(clientId: string, invoiceId: string): Invoice | null {
   // Drafts are the agency's; the client sees an invoice once it's issued.
   return (
-    store().invoices.find((i) => i.id === invoiceId && i.clientId === clientId && i.number) ?? null
+    store().invoices.find(
+      (i) => i.id === invoiceId && i.clientId === clientId && i.number && !i.cancelled,
+    ) ?? null
   );
 }
 
@@ -148,7 +150,7 @@ export async function portalHome(w: Who, slug: string) {
       });
   }
   const invoices = store()
-    .invoices.filter((i) => i.clientId === clientId && i.number)
+    .invoices.filter((i) => i.clientId === clientId && i.number && !i.cancelled)
     .map((i) => invoiceView(i, c));
   for (const v of invoices) {
     if (v.state.dueMinor <= 0n) continue;
@@ -276,7 +278,7 @@ export async function portalInvoices(w: Who) {
   const c = client(clientId);
   if (!c) return null;
   return store()
-    .invoices.filter((i) => i.clientId === clientId && i.number)
+    .invoices.filter((i) => i.clientId === clientId && i.number && !i.cancelled)
     .map((i) => invoiceView(i, c))
     .sort((a, b) => (b.invoice.issuedOn ?? '').localeCompare(a.invoice.issuedOn ?? ''));
 }
@@ -302,7 +304,7 @@ export async function examplePayment(
 ): Promise<Outcome> {
   const c = client(clientId) ?? store().clients.find((x) => x.id === clientId);
   const inv = store().invoices.find(
-    (i) => i.id === invoiceId && i.clientId === clientId && i.number,
+    (i) => i.id === invoiceId && i.clientId === clientId && i.number && !i.cancelled,
   );
   if (!c || !inv) return { ok: false, error: 'This invoice isn’t yours.' };
   const { state } = invoiceView(inv, c);

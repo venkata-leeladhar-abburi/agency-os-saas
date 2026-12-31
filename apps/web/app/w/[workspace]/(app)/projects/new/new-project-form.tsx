@@ -1,9 +1,11 @@
 'use client';
 
-import { Badge, buttonVariants, Input, Select } from '@agency-os/ui';
+import { Badge, buttonVariants, Card, Input, Select } from '@agency-os/ui';
 import Link from 'next/link';
 import { useActionState } from 'react';
 import { FormMessage, Submit } from '@/components/workspace/form-bits';
+import { SYMBOL } from '@/components/workspace/line-items';
+import { ScopeLists } from '@/components/workspace/scope-lists';
 import { EMPTY_FORM } from '@/lib/form-state';
 import { createProjectAction } from '../actions';
 
@@ -21,18 +23,41 @@ export function NewProjectForm({
   slug,
   clients,
   people,
+  from = null,
+  filled,
   defaults,
 }: {
   slug: string;
   clients: { id: string; name: string }[];
   people: string[];
-  defaults: { clientId?: string; startOn: string; dueOn: string };
+  /** The proposal or quote it is started from; the action reads it again. */
+  from?: { proposalId?: string; quoteId?: string } | null;
+  /** What comes from there and can't be changed here. */
+  filled?: {
+    clientName: string;
+    currency: string;
+    scope: { included: string[]; excluded: string[] };
+  };
+  defaults: {
+    clientId?: string;
+    name?: string;
+    budget?: string;
+    startOn: string;
+    dueOn: string;
+  };
 }) {
-  const [state, action] = useActionState(createProjectAction.bind(null, slug), EMPTY_FORM);
+  const [state, action] = useActionState(createProjectAction.bind(null, slug, from), EMPTY_FORM);
   const v = state.values ?? {};
   const e = state.errors ?? {};
   return (
-    <form action={action} className="grid gap-6" noValidate>
+    <form
+      action={action}
+      className="grid gap-6"
+      noValidate
+      // React resets a form after its action, which moves selects back to their first option:
+      // after a failed save the project would be for someone else. Keep what was picked.
+      onReset={(ev) => ev.preventDefault()}
+    >
       <FormMessage state={state} title="The project wasn’t created" />
       <fieldset className="grid gap-3 sm:grid-cols-2">
         <legend className="mb-2 text-title-sm">Template</legend>
@@ -66,18 +91,22 @@ export function NewProjectForm({
           name="name"
           required
           placeholder="e.g. Kite & Co website"
-          defaultValue={v.name}
+          defaultValue={v.name ?? defaults.name}
           error={e.name}
         />
-        <Select
-          label="Client"
-          name="clientId"
-          required
-          placeholder="Choose a client"
-          options={clients.map((c) => ({ value: c.id, label: c.name }))}
-          defaultValue={v.clientId ?? defaults.clientId ?? ''}
-          error={e.clientId}
-        />
+        {filled ? (
+          <Input label="Client" value={filled.clientName} readOnly hint="Set by the quote." />
+        ) : (
+          <Select
+            label="Client"
+            name="clientId"
+            required
+            placeholder="Choose a client"
+            options={clients.map((c) => ({ value: c.id, label: c.name }))}
+            defaultValue={v.clientId ?? defaults.clientId ?? ''}
+            error={e.clientId}
+          />
+        )}
         <Select
           label="Project lead"
           name="lead"
@@ -88,11 +117,12 @@ export function NewProjectForm({
         <Input
           label="Budget"
           name="budget"
-          prefix="₹"
-          inputMode="numeric"
+          prefix={filled ? (SYMBOL[filled.currency] ?? filled.currency) : '₹'}
+          inputMode={filled ? 'decimal' : 'numeric'}
           optional
           placeholder="e.g. 80,000"
-          defaultValue={v.budget}
+          defaultValue={v.budget ?? defaults.budget}
+          hint={filled ? 'The quote before GST.' : undefined}
           error={e.budget}
         />
         <Input
@@ -110,6 +140,11 @@ export function NewProjectForm({
           error={e.dueOn}
         />
       </div>
+      {filled && (filled.scope.included.length || filled.scope.excluded.length) ? (
+        <Card title="Scope" description="Copied to the project.">
+          <ScopeLists scope={filled.scope} />
+        </Card>
+      ) : null}
       <div className="flex justify-end gap-2">
         <Link href={`/w/${slug}/projects`} className={buttonVariants({ variant: 'secondary' })}>
           Cancel

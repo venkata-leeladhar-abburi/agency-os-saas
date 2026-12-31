@@ -187,6 +187,8 @@ export type Invoice = {
   remindersSent: { on: string; sentAt: string }[];
   /** The unguessable part of the pay link (the database keeps only its hash). */
   payToken: string;
+  /** Cancelled after it was issued: it keeps its number, bills nothing and can't be paid. */
+  cancelled?: boolean;
   createdAt: string;
   /** Example data: removed with "Remove example data". */
   example?: boolean;

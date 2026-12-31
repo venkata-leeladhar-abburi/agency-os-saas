@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ProposalDocument } from '@/components/sales/proposal-document';
 import { Activities } from '@/components/workspace/activity';
+import { projectForQuote } from '@/lib/data/billing';
 import { getProposal } from '@/lib/data/sales';
 import { PROPOSAL_STATUS_LABELS, relativeInSentence, type ProposalView } from '@/lib/data/views';
 import { siteOrigin } from '@/lib/origin';
+import { NextStep } from '../../next-step';
 import { ProposalTextForm, SendDialog } from './proposal-panels';
 
 const TONE: Record<ProposalView, BadgeProps['tone']> = {
@@ -41,6 +43,8 @@ export default async function ProposalPage({
   const ws = (path: string) => `/w/${workspace}${path}`;
   const link = `${await siteOrigin()}/proposal/${p.token}`;
   const editable = status !== 'accepted' && status !== 'declined';
+  const signed = status === 'accepted' && quote.clientId !== null;
+  const project = signed ? await projectForQuote(quote.id, workspace) : null;
   const block = <T extends string>(type: T) => p.blocks.find((b) => b.type === type);
   const text = (heading: string) => {
     const b = p.blocks.find((x) => x.type === 'text' && x.heading === heading);
@@ -98,7 +102,7 @@ export default async function ProposalPage({
           ) : quote.clientId ? (
             <Link
               href={ws(`/clients/${quote.clientId}`)}
-              className={buttonVariants({ variant: 'primary' })}
+              className={buttonVariants({ variant: signed ? 'secondary' : 'primary' })}
             >
               Open client
             </Link>
@@ -122,6 +126,13 @@ export default async function ProposalPage({
           IST · verified with a code sent to {p.signature.email} · from {p.signature.ip}. The lead
           is now a client.
         </Alert>
+      ) : null}
+      {signed ? (
+        <NextStep
+          slug={workspace}
+          project={project}
+          startHref={ws(`/projects/new?proposal=${p.id}`)}
+        />
       ) : null}
       {status === 'declined' ? (
         <Alert tone="danger" title="The client declined this proposal">
@@ -161,6 +172,7 @@ export default async function ProposalPage({
             logoUrl={settings.logo?.url}
             validUntil={p.validUntil}
             totals={totals}
+            schedule={quote.schedule}
             signSlot={
               <p className="text-body text-muted-foreground">
                 The client types their name and enters a code sent to their email to sign.

@@ -9,7 +9,7 @@ import { invoiceState, invoiceTotals } from './views';
 
 export async function invoiceByPayToken(token: string) {
   if (!exampleMode()) return payLinkFor(token);
-  const inv = store().invoices.find((i) => i.payToken === token && i.number);
+  const inv = store().invoices.find((i) => i.payToken === token && i.number && !i.cancelled);
   if (!inv) return null;
   const client = store().clients.find((c) => c.id === inv.clientId)!;
   const totals = invoiceTotals(inv, client, store().settings);
