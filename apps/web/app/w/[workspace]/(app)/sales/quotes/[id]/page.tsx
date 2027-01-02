@@ -82,6 +82,7 @@ export default async function QuotePage({
           project={project}
           startHref={ws(`/projects/new?quote=${quote.id}`)}
           invoiceHref={canInvoice ? ws(`/invoices/new?quote=${quote.id}`) : undefined}
+          retainerHref={canInvoice ? ws(`/retainers/new?quote=${quote.id}`) : undefined}
         />
       ) : null}
       <InvoiceSummary type="Quote" number={quote.number} totals={totals} className="max-w-3xl" />

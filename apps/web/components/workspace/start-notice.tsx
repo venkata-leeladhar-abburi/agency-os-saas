@@ -66,7 +66,7 @@ export function BilledNotice({
 }: {
   slug: string;
   start: ProjectStart | null;
-  making: 'project' | 'invoice';
+  making: 'project' | 'invoice' | 'retainer';
 }) {
   if (!start?.invoice) return null;
   const { id, number } = start.invoice;
@@ -82,7 +82,7 @@ export function BilledNotice({
     >
       {making === 'project'
         ? `The project’s billing plan covers the whole quote, so it would bill this work again. ${number ? 'Cancel that invoice first if it hasn’t been paid.' : 'Delete that draft first.'}`
-        : 'Check that this invoice doesn’t bill the same work again.'}
+        : `Check that this ${making} doesn’t bill the same work again.`}
     </Alert>
   );
 }

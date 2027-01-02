@@ -7,6 +7,7 @@ export function NextStep({
   project,
   startHref,
   invoiceHref,
+  retainerHref,
 }: {
   slug: string;
   project: { id: string; name: string } | null;
@@ -14,6 +15,8 @@ export function NextStep({
   startHref: string;
   /** A one-off invoice instead, for a client's quote. */
   invoiceHref?: string;
+  /** A retainer instead, when the quote's price is for every month, quarter or year. */
+  retainerHref?: string;
 }) {
   if (project)
     return (
@@ -38,6 +41,11 @@ export function NextStep({
         {invoiceHref ? (
           <Link href={invoiceHref} className={buttonVariants({})}>
             Create invoice
+          </Link>
+        ) : null}
+        {retainerHref ? (
+          <Link href={retainerHref} className={buttonVariants({})}>
+            Bill it as a retainer
           </Link>
         ) : null}
       </div>

@@ -7,6 +7,9 @@ import * as db from './db/portal';
 import { notify } from './notifications';
 import { ONLINE_METHODS, type OnlineMethod } from './pay-methods';
 import { phaseNames } from './project-phases';
+import { portalPlansFor } from './db/retainers';
+import type { PortalPlan } from './retainer-views';
+import { examplePlans } from './retainers';
 import { activity, newId, store } from './shared';
 import type { Client, Invoice, Message, Project } from './types';
 import { invoiceState, invoiceTotals, istDate, relativeTime } from './views';
@@ -281,6 +284,12 @@ export async function portalInvoices(w: Who) {
     .invoices.filter((i) => i.clientId === clientId && i.number && !i.cancelled)
     .map((i) => invoiceView(i, c))
     .sort((a, b) => (b.invoice.issuedOn ?? '').localeCompare(a.invoice.issuedOn ?? ''));
+}
+
+/** What the client pays for every month, quarter or year. */
+export async function portalPlans(w: Who): Promise<PortalPlan[]> {
+  const pc = dbOf(w);
+  return pc ? portalPlansFor(pc) : examplePlans(idOf(w));
 }
 
 export async function portalInvoice(w: Who, invoiceId: string) {

@@ -20,6 +20,7 @@ import {
 } from '@/lib/data';
 import { formatMoney } from '@agency-os/core';
 import { audit } from '@/lib/data/audit';
+import { retainerOfInvoice } from '@/lib/data/retainers';
 import { callerIp } from '@/lib/origin';
 import { istDate } from '@/lib/data/views';
 import {
@@ -120,6 +121,7 @@ export async function issueInvoiceAction(slug: string, id: string) {
 export async function cancelInvoiceAction(slug: string, id: string): Promise<FormState> {
   const found = await getInvoice(id, slug);
   if (!found) return { message: new AccountError('invoice_not_found').message };
+  const retainer = await retainerOfInvoice(id, slug);
   let done: 'deleted' | 'cancelled';
   try {
     done = await cancelInvoice(id, slug);
@@ -130,7 +132,13 @@ export async function cancelInvoiceAction(slug: string, id: string): Promise<For
     audit('invoice.cancelled', found.invoice.number!, found.client.name, await callerIp());
   revalidatePath(`/w/${slug}`, 'layout');
   if (done === 'cancelled') return { done: Date.now() };
-  redirect(found.project ? `/w/${slug}/projects/${found.project.id}` : `/w/${slug}/invoices`);
+  redirect(
+    retainer
+      ? `/w/${slug}/retainers/${retainer.id}`
+      : found.project
+        ? `/w/${slug}/projects/${found.project.id}`
+        : `/w/${slug}/invoices`,
+  );
 }
 
 export async function recordPaymentAction(

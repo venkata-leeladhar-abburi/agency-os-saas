@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Submit } from '@/components/workspace/form-bits';
 import { getInvoice, invoiceRights } from '@/lib/data';
+import { retainerOfInvoice } from '@/lib/data/retainers';
 import { PAYMENT_METHODS } from '@/lib/forms';
 import {
   DOCUMENT_TYPE_LABELS,
@@ -55,7 +56,10 @@ export default async function InvoicePage({
   if (!found) notFound();
   const { invoice, client, totals, state, settings, reminders, project, part } = found;
   const { cancelled } = invoice;
-  const rights = await invoiceRights(workspace);
+  const [rights, retainer] = await Promise.all([
+    invoiceRights(workspace),
+    retainerOfInvoice(id, workspace),
+  ]);
   const canCancel = invoice.number
     ? rights.write && !cancelled && invoice.payments.length === 0
     : rights.delete;
@@ -89,6 +93,13 @@ export default async function InvoicePage({
               ) : null}
             </p>
           ) : null}
+          {retainer ? (
+            <p className="text-body text-muted-foreground">
+              Retainer{' '}
+              <Link href={`/w/${workspace}/retainers/${retainer.id}`}>{retainer.name}</Link>,{' '}
+              {retainer.period}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {canCancel ? (
@@ -97,6 +108,7 @@ export default async function InvoicePage({
               id={invoice.id}
               number={invoice.number}
               part={part?.label ?? null}
+              period={retainer?.period ?? null}
             />
           ) : null}
           <a

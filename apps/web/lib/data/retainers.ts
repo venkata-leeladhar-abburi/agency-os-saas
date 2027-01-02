@@ -15,7 +15,6 @@ import {
   retainerStatus,
   scopeOf,
   startsPaused,
-  type MonthlyRecurring,
   type RetainerLine,
 } from '@agency-os/core';
 import { AccountError } from '@agency-os/db';
@@ -26,6 +25,7 @@ import {
   billedTo,
   currentPrice,
   planOf,
+  type MonthlyMoney,
   type PortalPlan,
   type RetainerRow,
   retainerRow,
@@ -167,13 +167,6 @@ function exampleRates(): Record<string, { rate: string; on: string }> {
   }
   return rates;
 }
-
-export type MonthlyMoney = MonthlyRecurring & {
-  /** Retainers counted: active today. */
-  count: number;
-  /** When each rate used is from. */
-  rateOn: Record<string, string>;
-};
 
 /** What active retainers bring in each month before GST; null when the person may not see it. */
 export async function monthlyMoney(slug?: string): Promise<MonthlyMoney | null> {

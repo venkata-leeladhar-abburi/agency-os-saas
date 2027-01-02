@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ArrowsClockwise,
   CheckSquareOffset,
   FolderSimple,
   FunnelSimple,
@@ -36,6 +37,7 @@ const EMPTY_ICONS = {
   projects: FolderSimple,
   tasks: CheckSquareOffset,
   invoices: Receipt,
+  retainers: ArrowsClockwise,
   sales: Notepad,
 };
 

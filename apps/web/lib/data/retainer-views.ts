@@ -14,6 +14,8 @@ import {
   retainerPeriods,
   retainerPeriodState,
   retainerStatus,
+  type Money,
+  type MonthlyRecurring,
   type RetainerFirst,
   type RetainerPeriod,
   type RetainerPeriodState,
@@ -178,6 +180,41 @@ export function priceDates(r: RetainerRecord, today: string): { value: string; l
   return retainerPeriods(r.terms, through)
     .filter((p) => (!last || p.startsOn > last) && periodIsBilled(r.terms, p))
     .map((p) => ({ value: p.startsOn, label: formatDate(p.startsOn) }));
+}
+
+// ---------- Money coming in monthly ----------
+
+export type MonthlyMoney = MonthlyRecurring & {
+  /** Retainers counted: active today. */
+  count: number;
+  /** When each rate used is from. */
+  rateOn: Record<string, string>;
+};
+
+const amounts = (list: Money[]) =>
+  list.map((m) => formatMoney(m.amountMinor, m.currency)).join(' and ');
+
+/** The dashboard's figure: active retainers a month, before GST, in rupees. */
+export function monthlyMetric(m: MonthlyMoney) {
+  const active = `${m.count} active ${m.count === 1 ? 'retainer' : 'retainers'}`;
+  return {
+    label: 'Coming in monthly',
+    value: formatMoney(m.total.amountMinor, 'INR', { decimals: 0 }),
+    note: m.separate.length ? `${active}, and ${amounts(m.separate)} more` : active,
+  };
+}
+
+/** How other currencies are counted in the total, in words; null when there are none. */
+export function monthlyNote(m: MonthlyMoney): string | null {
+  const parts = m.converted.map(
+    ({ money, rate }) =>
+      `It includes ${formatMoney(money.amountMinor, money.currency)} at ₹${rate}, the rate on your invoice of ${formatDate(m.rateOn[money.currency]!)}.`,
+  );
+  if (m.separate.length)
+    parts.push(
+      `${amounts(m.separate)} a month isn’t in it: no invoice in that currency has an exchange rate yet.`,
+    );
+  return parts.length ? parts.join(' ') : null;
 }
 
 // ---------- The client's plan in the portal ----------

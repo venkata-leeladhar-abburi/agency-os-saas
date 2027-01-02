@@ -1,4 +1,10 @@
-import { ArrowUpRight, CurrencyInr, FunnelSimple, Receipt } from '@phosphor-icons/react/dist/ssr';
+import {
+  ArrowsClockwise,
+  ArrowUpRight,
+  CurrencyInr,
+  FunnelSimple,
+  Receipt,
+} from '@phosphor-icons/react/dist/ssr';
 import { MetricCard, Progress } from '@agency-os/ui';
 import Link from 'next/link';
 import type { TodayItem } from '@/lib/data';
@@ -68,13 +74,18 @@ type Metric = { label: string; value: string; note?: string };
 
 export function DashboardMetrics({
   metrics,
+  monthly,
   base,
 }: {
   metrics: Record<'revenue' | 'pending' | 'overdue' | 'pipeline', Metric>;
+  /** What retainers bring in; null for people who don't see the workspace's money. */
+  monthly: Metric | null;
   base: string;
 }) {
   return (
-    <div className="mb-4 grid grid-cols-4 gap-3 max-xl:grid-cols-2 max-sm:grid-cols-1">
+    <div
+      className={`mb-4 grid gap-3 max-xl:grid-cols-2 max-sm:grid-cols-1 ${monthly ? 'grid-cols-5' : 'grid-cols-4'}`}
+    >
       <MetricCard
         {...metrics.revenue}
         icon={CurrencyInr}
@@ -89,6 +100,14 @@ export function DashboardMetrics({
         href={`${base}/invoices?status=overdue`}
       />
       <MetricCard {...metrics.pipeline} icon={FunnelSimple} href={`${base}/leads`} />
+      {monthly ? (
+        <MetricCard
+          {...monthly}
+          icon={ArrowsClockwise}
+          href={`${base}/retainers`}
+          className="sm:max-xl:col-span-2"
+        />
+      ) : null}
     </div>
   );
 }

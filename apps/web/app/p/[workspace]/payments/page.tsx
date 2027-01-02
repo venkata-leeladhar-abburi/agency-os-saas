@@ -2,7 +2,8 @@ import { CheckCircle } from '@phosphor-icons/react/dist/ssr';
 import { formatDate, formatMoney } from '@agency-os/core';
 import { Badge, EmptyState } from '@agency-os/ui';
 import Link from 'next/link';
-import { portalInvoices } from '@/lib/data/portal';
+import { PlanCard } from '@/components/portal/plan-card';
+import { portalInvoices, portalPlans } from '@/lib/data/portal';
 import { currentPortal } from '@/lib/portal-session';
 
 export const metadata = { title: 'Payments' };
@@ -14,10 +15,12 @@ export default async function PortalPayments({
 }) {
   const { workspace } = await params;
   const session = (await currentPortal(workspace))!;
-  const list = (await portalInvoices(session))!;
+  const [invoices, plans] = await Promise.all([portalInvoices(session), portalPlans(session)]);
+  const list = invoices!;
   return (
     <>
       <h1 className="text-title-lg">Payments</h1>
+      {plans.length ? <PlanCard plans={plans} /> : null}
       {list.length === 0 ? (
         <div className="rounded-xl border border-border bg-card">
           <EmptyState compact icon={CheckCircle} title="Nothing to pay" as="h2">

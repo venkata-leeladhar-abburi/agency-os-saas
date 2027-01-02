@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LimitedActionButton } from '@/components/workspace/limited-action';
 import { formatPhone } from '@/lib/auth/helpers';
+import { RetainerList } from '@/components/workspace/retainer-bits';
 import { exampleMode, getClient } from '@/lib/data';
+import { retainerRights, retainerRows } from '@/lib/data/retainers';
 import { inviteToPortalAction } from '../actions';
 
 const PORTAL: Record<string, { text: string; tone: BadgeProps['tone'] }> = {
@@ -46,6 +48,8 @@ export default async function ClientPage({
   const ws = (p: string) => `/w/${workspace}${p}`;
   const portal = PORTAL[client.portal]!;
   const example = exampleMode();
+  const rights = await retainerRights(workspace);
+  const retainers = rights.read ? await retainerRows(workspace, { clientId: client.id }) : [];
 
   return (
     <div className="grid gap-6">
@@ -204,6 +208,27 @@ export default async function ClientPage({
           </ul>
         </Card>
       </div>
+      {rights.read && (retainers.length || rights.write) ? (
+        <Card
+          title="Retainers"
+          description={
+            retainers.length ? undefined : 'Nothing billed every month, quarter or year.'
+          }
+          actions={
+            rights.write ? (
+              <Link
+                href={`${ws('/retainers/new')}?client=${client.id}`}
+                className={buttonVariants({ size: 'sm' })}
+              >
+                <Plus size={16} aria-hidden="true" /> New retainer
+              </Link>
+            ) : undefined
+          }
+          flush
+        >
+          <RetainerList rows={retainers} base={ws('/retainers')} showClient={false} />
+        </Card>
+      ) : null}
       {client.notes ? (
         <Card title="Notes">
           <p className="text-body">{client.notes}</p>

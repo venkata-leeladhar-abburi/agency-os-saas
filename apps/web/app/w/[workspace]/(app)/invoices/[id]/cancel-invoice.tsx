@@ -13,6 +13,7 @@ export function CancelInvoice({
   id,
   number,
   part,
+  period,
 }: {
   slug: string;
   id: string;
@@ -20,12 +21,18 @@ export function CancelInvoice({
   number: string | null;
   /** The part of the billing plan it bills, which can be billed again afterwards. */
   part: string | null;
+  /** The retainer's period it bills, which can be billed again afterwards. */
+  period: string | null;
 }) {
   const [state, action, pending] = useActionState(
     cancelInvoiceAction.bind(null, slug, id),
     EMPTY_FORM,
   );
-  const again = part ? ` You can then bill “${part}” again from the project.` : '';
+  const again = part
+    ? ` You can then bill “${part}” again from the project.`
+    : period
+      ? ` You can then bill ${period} again from the retainer.`
+      : '';
   return (
     <>
       <ConfirmDialog

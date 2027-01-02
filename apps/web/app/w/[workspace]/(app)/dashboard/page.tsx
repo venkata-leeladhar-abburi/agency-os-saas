@@ -7,6 +7,8 @@ import { LeadsBoard } from '@/components/workspace/boards';
 import { DashboardMetrics, TeamLoad, TodayList } from '@/components/workspace/overview';
 import { RiskTable } from '@/components/workspace/tables';
 import { dashboard, leads, today } from '@/lib/data';
+import { monthlyMetric } from '@/lib/data/retainer-views';
+import { monthlyMoney } from '@/lib/data/retainers';
 
 export const metadata = { title: 'Dashboard · Agency OS' };
 
@@ -25,11 +27,13 @@ export default async function DashboardPage({
 }) {
   const { workspace } = await params;
   const ws = (p: string) => `/w/${workspace}${p}`;
-  const [{ metrics, atRisk, teamLoad, unconverted, empty }, { board }, items] = await Promise.all([
-    dashboard(workspace),
-    leads(workspace),
-    today(workspace),
-  ]);
+  const [{ metrics, atRisk, teamLoad, unconverted, empty }, { board }, items, monthly] =
+    await Promise.all([
+      dashboard(workspace),
+      leads(workspace),
+      today(workspace),
+      monthlyMoney(workspace),
+    ]);
   return (
     <>
       <PageHeader
@@ -53,7 +57,11 @@ export default async function DashboardPage({
         </div>
       ) : (
         <>
-          <DashboardMetrics metrics={metrics} base={ws('')} />
+          <DashboardMetrics
+            metrics={metrics}
+            monthly={monthly && monthlyMetric(monthly)}
+            base={ws('')}
+          />
           {unconverted ? (
             <p className="-mt-2 mb-4 text-body-sm text-muted-foreground">
               {unconverted} {unconverted === 1 ? 'invoice' : 'invoices'} in another currency
