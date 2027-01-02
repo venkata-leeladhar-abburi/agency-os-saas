@@ -139,7 +139,9 @@ describe('tenant isolation (row-level security)', () => {
       as(kiran, (tx) =>
         tx.insert(memberships).values({ workspaceId: wsB, userId: kiran.userId, role: 'owner' }),
       ),
-    ).rejects.toMatchObject(denied);
+    ).rejects.toMatchObject({
+      cause: expect.objectContaining({ message: 'no_access' }),
+    });
     await expect(
       as(kiran, (tx) =>
         inviteMember(tx, {

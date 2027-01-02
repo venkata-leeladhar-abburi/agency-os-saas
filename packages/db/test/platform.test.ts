@@ -312,6 +312,28 @@ describe('Razorpay subscription webhooks', () => {
     expect(log[0]).toMatchObject({ action: 'subscription.updated', actorName: null });
   });
 
+  it('leaves the plan to the newest subscription when events arrive late', async () => {
+    const from = (id: string, created: number | null, status: string) => {
+      const e = event(status);
+      Object.assign(e.payload.subscription!.entity, { id, created_at: created });
+      return e;
+    };
+    expect(await apply('evt_n1', from('sub_new', 2_000, 'active'))).toBe('applied');
+    expect(await planOf()).toBe('growth');
+    // The one before it: its late cancel, and a late charge, change nothing.
+    expect(await apply('evt_n2', from('sub_old', 1_000, 'cancelled'))).toBe('ignored');
+    expect(await apply('evt_n3', from('sub_old', 1_000, 'active'))).toBe('ignored');
+    expect(await apply('evt_n4', from('sub_undated', null, 'cancelled'))).toBe('ignored');
+    expect(await planOf()).toBe('growth');
+    // Its own cancel ends it, and a late "active" doesn't bring it back.
+    expect(await apply('evt_n5', from('sub_new', 2_000, 'cancelled'))).toBe('applied');
+    expect(await apply('evt_n6', from('sub_new', 2_000, 'active'))).toBe('ignored');
+    expect(await planOf()).toBe('free');
+    // A newer one takes over.
+    expect(await apply('evt_n7', from('sub_newer', 3_000, 'active'))).toBe('applied');
+    expect(await planOf()).toBe('growth');
+  });
+
   it('ignores other events and refuses bad notes', async () => {
     expect(
       await withService(t.db, ws, (tx, id) =>
