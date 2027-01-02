@@ -1,4 +1,5 @@
 import { PageHeader } from '@agency-os/ui';
+import { AnalyticsCard } from '@/components/telemetry/analytics-choice';
 import { twoFactorEnabled } from '@/lib/auth/helpers';
 import { twoFactorOn } from '@/lib/auth/two-factor';
 import { exampleMode } from '@/lib/data';
@@ -25,6 +26,7 @@ export default async function ProfileSettings({
       {twoFactorEnabled() ? (
         <TwoFactorCard on={!exampleMode() && (await twoFactorOn())} example={exampleMode()} />
       ) : null}
+      <AnalyticsCard />
       <SignOutEverywhere example={exampleMode()} />
     </>
   );

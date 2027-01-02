@@ -30,6 +30,7 @@ import {
   type Errors,
   type Fields,
 } from '@/lib/forms';
+import { track } from '@/lib/telemetry/analytics';
 import type { FormState } from '@/lib/form-state';
 
 /** Example mode only: the database writes its own audit entries. */
@@ -105,7 +106,10 @@ export async function createInvoiceAction(
   } catch (error) {
     return { message: shown(error), values: f };
   }
-  if (ready.issue) await auditIssued(slug, id);
+  if (ready.issue) {
+    await auditIssued(slug, id);
+    await track('invoice_sent', {});
+  }
   revalidatePath(`/w/${slug}`, 'layout');
   redirect(`/w/${slug}/invoices/${id}`);
 }
@@ -113,6 +117,7 @@ export async function createInvoiceAction(
 export async function issueInvoiceAction(slug: string, id: string) {
   await issueInvoice(id, slug);
   await auditIssued(slug, id);
+  await track('invoice_sent', {});
   revalidatePath(`/w/${slug}`, 'layout');
 }
 
@@ -158,6 +163,10 @@ export async function recordPaymentAction(
   } catch (error) {
     return { message: shown(error), values: f };
   }
+  await track('payment_received', {
+    currency: found.invoice.currency,
+    partial: checked.value.amountMinor < found.totals.total.amountMinor - found.state.paidMinor,
+  });
   if (exampleMode())
     audit(
       'payment.recorded',

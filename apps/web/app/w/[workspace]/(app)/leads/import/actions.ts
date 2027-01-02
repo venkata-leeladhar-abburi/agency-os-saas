@@ -4,6 +4,7 @@ import { LEAD_IMPORT_FIELDS, parseCsv, type LeadImportMapping } from '@agency-os
 import { revalidatePath } from 'next/cache';
 import { importLeads, MAX_IMPORT_ROWS, type ImportResult } from '@/lib/data/lead-import';
 import { checkRoom } from '@/lib/data/plan';
+import { track } from '@/lib/telemetry/analytics';
 
 export type ImportState = { result?: ImportResult; message?: string };
 
@@ -39,6 +40,7 @@ export async function importLeadsAction(
   const { limit, used } = await checkRoom('open_leads', 0, slug);
   const room = limit === null ? Infinity : Math.max(0, limit - used);
   const result = await importLeads(rows, mapping, room, slug);
+  if (result.imported) await track('lead_created', { via: 'import' });
   revalidatePath(`/w/${slug}`, 'layout');
   return { result };
 }

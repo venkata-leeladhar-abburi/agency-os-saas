@@ -21,6 +21,10 @@ export const LIMITS = {
   enquiries: { max: 5, windowMs: 60_000 },
   /** Links that open nothing, from one network: slows guessing of tokens. */
   unknownLinks: { max: 20, windowMs: 10 * 60_000 },
+  /** Page views counted from one network; an office shares one. */
+  pageViews: { max: 300, windowMs: 10 * 60_000 },
+  /** Browser errors reported from one network, so a page that keeps failing can't flood Sentry. */
+  errorReports: { max: 30, windowMs: 10 * 60_000 },
 } satisfies Record<string, Limit>;
 
 type Store = Map<string, { count: number; resetAt: number }>;

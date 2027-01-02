@@ -4,6 +4,7 @@ import { createWorkspace, saveWorkspaceSetup, withUser } from '@agency-os/db';
 import { SUPPORTED_COUNTRIES, validateGstin } from '@agency-os/core';
 import { redirect } from 'next/navigation';
 import { currentUser } from '@/lib/supabase/server';
+import { track } from '@/lib/telemetry/analytics';
 import { database } from '@/lib/server/db';
 
 export type SetupState = { error?: string; field?: 'name' | 'gstin' };
@@ -66,5 +67,6 @@ export async function setUpWorkspace(_prev: SetupState, form: FormData): Promise
         : 'The workspace wasn’t created. Check your connection and try again.',
     };
   }
+  await track('workspace_created', { country });
   redirect(`/w/${slug}`);
 }

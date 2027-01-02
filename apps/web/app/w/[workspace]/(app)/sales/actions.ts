@@ -17,6 +17,7 @@ import { audit } from '@/lib/data/audit';
 import { callerIp } from '@/lib/origin';
 import { istDate } from '@/lib/data/views';
 import { checkProposalText, checkQuote, checkSend, fields, type Errors } from '@/lib/forms';
+import { track } from '@/lib/telemetry/analytics';
 import type { FormState } from '@/lib/form-state';
 
 export type QuoteFormState = FormState & {
@@ -115,6 +116,7 @@ export async function sendProposalAction(
   } catch (error) {
     return { message: shown(error), values: f };
   }
+  await track('proposal_sent', {});
   // The database records the send on the proposal and the lead's timeline itself.
   if (exampleMode())
     audit(

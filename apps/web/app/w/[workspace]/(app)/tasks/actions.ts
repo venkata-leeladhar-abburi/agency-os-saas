@@ -15,6 +15,7 @@ import {
 } from '@/lib/data/tasks';
 import { TASK_STATUSES } from '@/lib/data/types';
 import { checkComment, checkTask, fields } from '@/lib/forms';
+import { track } from '@/lib/telemetry/analytics';
 import type { FormState } from '@/lib/form-state';
 
 async function checked(slug: string, form: FormData) {
@@ -42,6 +43,7 @@ export async function createTaskAction(
   } catch (error) {
     return { message: shown(error), values: f };
   }
+  await track('task_created', {});
   revalidatePath(`/w/${slug}`, 'layout');
   redirect(`/w/${slug}/tasks/${id}`);
 }

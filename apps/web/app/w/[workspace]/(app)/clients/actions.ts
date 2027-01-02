@@ -7,6 +7,7 @@ import { createClient, exampleMode, getClient, inviteToPortal, planLimit } from 
 import { audit } from '@/lib/data/audit';
 import { callerIp } from '@/lib/origin';
 import { checkClient, fields } from '@/lib/forms';
+import { track } from '@/lib/telemetry/analytics';
 import type { FormState } from '@/lib/form-state';
 
 export async function createClientAction(
@@ -37,6 +38,7 @@ export async function inviteToPortalAction(slug: string, id: string): Promise<Fo
     if (error instanceof AccountError) return { message: error.message };
     throw error;
   }
+  await track('client_invited', { channel: 'email' });
   // The database records the invite on the client's timeline itself.
   if (exampleMode()) {
     const found = await getClient(id);

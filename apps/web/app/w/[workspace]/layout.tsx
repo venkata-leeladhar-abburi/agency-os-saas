@@ -1,6 +1,7 @@
 import { myWorkspaces, withUser } from '@agency-os/db';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { UsageAnalytics } from '@/components/telemetry/usage-analytics';
 import { EXAMPLE_SLUG, EXAMPLE_USER, exampleMode, exampleWorkspace } from '@/lib/data';
 import { notifications } from '@/lib/data/notifications';
 import { myName } from '@/lib/data/team';
@@ -27,6 +28,7 @@ export default async function WorkspaceLayout({
         example
         unread={(await notifications(EXAMPLE_SLUG)).unread}
       >
+        <UsageAnalytics place="app" />
         {children}
       </WorkspaceShell>
     );
@@ -46,6 +48,7 @@ export default async function WorkspaceLayout({
       user={await myName(workspace)}
       unread={(await notifications(workspace)).unread}
     >
+      <UsageAnalytics place="app" />
       {children}
     </WorkspaceShell>
   );

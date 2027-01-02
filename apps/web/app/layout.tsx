@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { resolveAppUrl } from '@/lib/app-url';
+import { errorReportsOn } from '@/lib/telemetry/error-report';
 import { GeistMono, GeistSans } from './fonts';
 import './globals.css';
 import { Providers } from './providers';
@@ -19,6 +20,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html
       lang="en-IN"
       className={`${GeistSans.variable} ${GeistMono.variable}`}
+      // Read by instrumentation-client.ts before the page becomes interactive.
+      data-error-reports={errorReportsOn() ? 'on' : undefined}
       suppressHydrationWarning
     >
       <body>

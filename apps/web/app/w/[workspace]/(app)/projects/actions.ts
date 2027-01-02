@@ -12,6 +12,7 @@ import {
   teamMessage,
 } from '@/lib/data';
 import { checkProject, fields } from '@/lib/forms';
+import { track } from '@/lib/telemetry/analytics';
 import type { FormState } from '@/lib/form-state';
 
 /** The words for an error the database raised; anything else is a real failure. */
@@ -58,6 +59,7 @@ export async function createProjectAction(
   } catch (error) {
     return { message: shown(error), values: f };
   }
+  await track('project_created', { from_quote: Boolean(start) });
   revalidatePath(`/w/${slug}`, 'layout');
   redirect(`/w/${slug}/projects/${id}`);
 }
@@ -76,6 +78,7 @@ export async function requestGateAction(
   } catch (error) {
     return { message: shown(error), values: { title } };
   }
+  await track('gate_approval_requested', {});
   revalidatePath(`/w/${slug}`, 'layout');
   return { done: Date.now() };
 }

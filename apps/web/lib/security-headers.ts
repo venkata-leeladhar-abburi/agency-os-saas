@@ -7,6 +7,9 @@
  * attributes and the portal's brand colour sheet are inline. Images allow data: (logos in
  * example mode) and https: (signed storage URLs).
  *
+ * Usage analytics and error reports need nothing here: pages send both to this site, and the
+ * server passes on what it has scrubbed (lib/telemetry). Keep PostHog and Sentry off this list.
+ *
  * upgrade-insecure-requests only when the page itself came over https: on a plain-http server
  * (a production build opened from a phone on the same network) it would turn every script,
  * stylesheet and font into an https request that fails with an SSL error.

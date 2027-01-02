@@ -41,8 +41,8 @@ Listed in `.env.example` with no values. "Public" means it is safe in the browse
 | `RESEND_API_KEY` | server | no | Email |
 | `EMAIL_FROM` | server | no | Sender, for example `Agency OS <hello@…>` |
 | `INNGEST_EVENT_KEY` / `INNGEST_SIGNING_KEY` | server | no | Jobs |
-| `NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_HOST` | all | yes | Analytics and flags |
-| `SENTRY_DSN` / `SENTRY_AUTH_TOKEN` | server, CI | no | Errors; source maps upload |
+| `NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_HOST` | server | yes | Usage analytics, off without the key. The host defaults to PostHog's EU cloud, `https://eu.i.posthog.com`. Read when the server runs, so setting them needs no new build |
+| `SENTRY_DSN` / `SENTRY_AUTH_TOKEN` | server, CI | no | Error reports, off without the DSN. The DSN holds the project's region: make the project in the EU. The token (source maps upload) isn't used yet |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | server | no | Rate limits |
 | `LINK_SIGNING_SECRET` | server | no | Keys the pay links (HMAC), so the invoice page can show its link while only a hash is stored. At least 32 random characters, for example `openssl rand -hex 32`; changing it breaks every pay link sent so far |
 | `NEXT_PUBLIC_TWO_FACTOR` | client | no | `true` lets people set up two-factor login (authenticator app) in Settings, Your profile (D-071). Leave `false` until it has been checked against the Supabase project, where TOTP must be enabled under Authentication, Multi-factor. People who already have it are asked for their code either way |

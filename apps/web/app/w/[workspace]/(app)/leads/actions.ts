@@ -18,6 +18,7 @@ import { deleteView, saveView } from '@/lib/data/saved-views';
 import type { StageId } from '@/lib/data/types';
 import { STAGES } from '@/lib/data/types';
 import { checkLead, checkLostReason, checkNote, fields } from '@/lib/forms';
+import { track } from '@/lib/telemetry/analytics';
 import type { FormState } from '@/lib/form-state';
 
 const leadsPath = (slug: string) => `/w/${slug}/leads`;
@@ -44,6 +45,7 @@ export async function createLeadAction(
   } catch (error) {
     return { message: shown(error), values: f };
   }
+  await track('lead_created', { source: checked.value.source, via: 'manual' });
   revalidatePath(leadsPath(slug));
   redirect(`${leadsPath(slug)}/${id}`);
 }
@@ -54,10 +56,12 @@ export async function moveLeadAction(slug: string, id: string, to: string): Prom
   if (!lead || !STAGES.some((s) => s.id === to)) return null;
   if (to === 'won') {
     const clientId = await winLead(id, slug);
+    await track('lead_stage_changed', { to });
     revalidatePath(`/w/${slug}`, 'layout');
     return clientId ? `clients/${clientId}?from=lead` : null;
   }
   await moveLead(id, to as StageId, slug);
+  await track('lead_stage_changed', { to });
   revalidatePath(`/w/${slug}`, 'layout');
   return null;
 }
@@ -65,12 +69,16 @@ export async function moveLeadAction(slug: string, id: string, to: string): Prom
 export async function changeStageAction(slug: string, id: string, form: FormData) {
   const to = String(form.get('stage') ?? '');
   if (to === 'won') return winLeadAction(slug, id);
-  if (STAGES.some((s) => s.id === to) && to !== 'lost') await moveLead(id, to as StageId, slug);
+  if (STAGES.some((s) => s.id === to) && to !== 'lost') {
+    await moveLead(id, to as StageId, slug);
+    await track('lead_stage_changed', { to });
+  }
   revalidatePath(`${leadsPath(slug)}/${id}`);
 }
 
 export async function winLeadAction(slug: string, id: string) {
   const clientId = await winLead(id, slug);
+  await track('lead_stage_changed', { to: 'won' });
   revalidatePath(`/w/${slug}`, 'layout');
   redirect(clientId ? `/w/${slug}/clients/${clientId}?from=lead` : leadsPath(slug));
 }
@@ -89,6 +97,7 @@ export async function markLostAction(
   } catch (error) {
     return { message: shown(error), values: f };
   }
+  await track('lead_stage_changed', { to: 'lost' });
   revalidatePath(`/w/${slug}`, 'layout');
   redirect(`${leadsPath(slug)}/${id}`);
 }
