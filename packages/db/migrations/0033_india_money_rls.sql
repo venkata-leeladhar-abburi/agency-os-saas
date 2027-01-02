@@ -8,6 +8,8 @@ LANGUAGE sql IMMUTABLE SET search_path = public AS $$
   FROM (SELECT extract(year FROM p_on)::int - CASE WHEN extract(month FROM p_on) < 4 THEN 1 ELSE 0 END AS y) f;
 $$;--> statement-breakpoint
 
+REVOKE ALL ON FUNCTION financial_year_of(date) FROM PUBLIC, anon, authenticated;--> statement-breakpoint
+
 -- The next number of a series of its own: "R/26-27/001", "CN/26-27/001" (core's credit-note.ts).
 -- Called inside the insert, so a number is only used when its document is saved.
 CREATE OR REPLACE FUNCTION public.next_series_number(p_workspace uuid, p_kind document_kind, p_fy text)
