@@ -110,6 +110,14 @@ export const NOTIFICATION_KINDS = {
     email: 'on',
     subject: 'Payment received: [amount] for [number]',
   },
+  'payment.claimed': {
+    label: 'A client says they’ve paid',
+    area: 'money',
+    recipients: 'Owners, finance',
+    inApp: 'on',
+    email: 'on',
+    subject: '[client] says they’ve paid [number]',
+  },
   'invoice.overdue': {
     label: 'Invoice overdue',
     area: 'money',

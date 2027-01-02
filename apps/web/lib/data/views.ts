@@ -362,6 +362,7 @@ export const REMINDER_STATE_LABELS = {
   sent: 'Sent',
   due: 'Due today',
   scheduled: 'Scheduled',
+  paused: 'Waiting',
   skipped: 'Skipped',
   cancelled: 'Not needed',
 } as const;

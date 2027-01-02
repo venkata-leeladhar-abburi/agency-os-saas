@@ -363,6 +363,11 @@ async function moreTables(tx: Tx, workspaceId: string) {
     invoice_items: await all('invoice_items'),
     payments: await all('payments'),
     reminders: await all('reminders'),
+    receipts: await all('receipts'),
+    tds_certificates: await all('tds_certificates'),
+    payment_claims: await all('payment_claims'),
+    credit_notes: await all('credit_notes'),
+    credit_note_items: await all('credit_note_items'),
     billing_items: await all('billing_items'),
     // As the person exporting sees them: other people's private items stay private.
     knowledge_folders: await all('knowledge_folders'),

@@ -41,6 +41,9 @@ export async function portalWorkspace(
     logo_path: string | null;
   }>(sql`select * from portal_workspace(${workspaceId}::uuid)`);
   if (!w) return null;
+  const [upi] = await tx.execute<{ id: string | null }>(
+    sql`select portal_upi_id(${workspaceId}::uuid) as id`,
+  );
   return {
     id: w.id,
     slug: w.slug,
@@ -57,6 +60,7 @@ export async function portalWorkspace(
     services: [],
     address: w.address?.text ?? null,
     bank: { ...NO_BANK, ...(w.bank ?? {}) },
+    upiId: upi?.id ?? null,
     invoiceFooter: w.invoice_footer,
     brandColor: w.brand_color,
     logoPath: w.logo_path,

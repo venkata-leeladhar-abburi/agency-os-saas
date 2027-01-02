@@ -1,6 +1,6 @@
 // Workspace settings (Settings → Workspace and Branding): details printed on invoices, tax,
 // numbering, bank details and the brand. RLS lets only workspace.manage change them.
-import { parseHexColour, validateGstin, validateInvoicePrefix } from '@agency-os/core';
+import { checkUpiId, parseHexColour, validateGstin, validateInvoicePrefix } from '@agency-os/core';
 import { eq, sql } from 'drizzle-orm';
 import { AccountError, call } from './accounts';
 import type { Tx } from './client';
@@ -22,6 +22,8 @@ export type WorkspaceSettingsInput = {
   services: string[];
   address: string | null;
   bank: BankDetails;
+  /** Left as it is when not given. */
+  upiId?: string | null;
   invoiceFooter: string | null;
 };
 
@@ -48,6 +50,7 @@ export async function workspaceSettings(tx: Tx, workspaceId: string) {
     services: w.services,
     address,
     bank: { ...NO_BANK, ...((w.bank as Partial<BankDetails> | null) ?? {}) },
+    upiId: w.upiId,
     invoiceFooter: w.invoiceFooter,
     brandColor: w.brandColor,
     logoPath: w.logoPath,
@@ -83,6 +86,8 @@ export async function updateWorkspaceSettings(
     input.paymentTermsDays > 120
   )
     throw new AccountError('payment_terms_invalid');
+  const upi = input.upiId?.trim() ? checkUpiId(input.upiId) : null;
+  if (upi && !upi.ok) throw new AccountError('upi_id_invalid', upi.error);
   const [row] = await call(() =>
     tx
       .update(workspaces)
@@ -97,6 +102,7 @@ export async function updateWorkspaceSettings(
         services: [...new Set(input.services)],
         address: input.address?.trim() ? { text: input.address.trim() } : null,
         bank: input.bank,
+        ...(input.upiId === undefined ? {} : { upiId: upi?.ok ? upi.upiId : null }),
         invoiceFooter: input.invoiceFooter?.trim() || null,
       })
       .where(eq(workspaces.id, workspaceId))
@@ -109,7 +115,11 @@ export async function updateWorkspaceSettings(
     action: 'settings.saved',
     subjectType: 'workspace',
     subjectId: workspaceId,
-    changes: { invoicePrefix: prefix, gstin },
+    changes: {
+      invoicePrefix: prefix,
+      gstin,
+      ...(upi?.ok ? { upiId: upi.upiId } : {}),
+    },
   });
 }
 

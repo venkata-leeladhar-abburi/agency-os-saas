@@ -21,6 +21,16 @@ END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION next_series_number(uuid, document_kind, text) FROM PUBLIC, anon, authenticated;--> statement-breakpoint
 
+-- These two series move only while a receipt or credit note is being saved, so they have no gaps.
+CREATE OR REPLACE FUNCTION public.guard_document_series() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF pg_trigger_depth() < 2 THEN RAISE EXCEPTION 'series_locked'; END IF;
+  RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER document_sequences_series BEFORE INSERT OR UPDATE ON document_sequences
+  FOR EACH ROW WHEN (NEW.kind::text IN ('receipt', 'credit_note')) EXECUTE FUNCTION guard_document_series();--> statement-breakpoint
+
 ALTER TABLE workspaces ADD CONSTRAINT workspaces_upi_id_check
   CHECK (upi_id ~* '^[a-z0-9][a-z0-9._-]{1,254}@[a-z][a-z0-9]{1,63}$');--> statement-breakpoint
 
@@ -31,9 +41,13 @@ CREATE OR REPLACE FUNCTION public.guard_invoice_settlement() RETURNS trigger LAN
 DECLARE
   v_settled bigint := NEW.amount_paid_minor + NEW.tds_minor + NEW.credited_minor;
 BEGIN
+  -- An invoice starts as a draft with nothing settled, and once issued is never a draft again.
   IF TG_OP = 'INSERT' THEN
-    IF v_settled <> 0 THEN RAISE EXCEPTION 'invoice_locked'; END IF;
+    IF v_settled <> 0 OR NEW.status <> 'draft' THEN RAISE EXCEPTION 'invoice_locked'; END IF;
     RETURN NEW;
+  END IF;
+  IF OLD.status <> 'draft' AND NEW.status = 'draft' THEN
+    RAISE EXCEPTION 'invoice_locked';
   END IF;
   IF (NEW.amount_paid_minor, NEW.tds_minor, NEW.credited_minor)
       IS DISTINCT FROM (OLD.amount_paid_minor, OLD.tds_minor, OLD.credited_minor)
@@ -135,6 +149,7 @@ CREATE TRIGGER payments_tds_certificate AFTER INSERT ON payments
   FOR EACH ROW WHEN (NEW.tds_minor > 0) EXECUTE FUNCTION add_tds_certificate();--> statement-breakpoint
 
 -- Only whether it has arrived changes, and its file.
+-- set_tds_certificate() below is the way to say so.
 CREATE OR REPLACE FUNCTION public.guard_tds_certificate() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF to_jsonb(NEW) - ARRAY['status', 'received_on', 'file_path']
@@ -146,6 +161,31 @@ END;
 $$;--> statement-breakpoint
 CREATE TRIGGER tds_certificates_guard BEFORE UPDATE ON tds_certificates
   FOR EACH ROW EXECUTE FUNCTION guard_tds_certificate();--> statement-breakpoint
+
+-- Marks a certificate received on a day, or waiting again when the day is null.
+CREATE OR REPLACE FUNCTION public.set_tds_certificate(p_certificate uuid, p_received_on date)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v tds_certificates;
+  v_today date;
+BEGIN
+  SELECT * INTO v FROM tds_certificates WHERE id = p_certificate FOR UPDATE;
+  IF v.id IS NULL OR NOT has_permission(v.workspace_id, 'invoices.write') THEN
+    RAISE EXCEPTION 'tds_certificate_not_found';
+  END IF;
+  SELECT (now() AT TIME ZONE w.time_zone)::date INTO v_today FROM workspaces w WHERE w.id = v.workspace_id;
+  IF p_received_on > v_today
+    OR p_received_on < (SELECT received_on FROM payments WHERE id = v.payment_id) THEN
+    RAISE EXCEPTION 'tds_certificate_date';
+  END IF;
+  UPDATE tds_certificates SET received_on = p_received_on,
+    status = CASE WHEN p_received_on IS NULL THEN 'waiting'::tds_certificate_status
+      ELSE 'received'::tds_certificate_status END
+  WHERE id = v.id;
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION set_tds_certificate(uuid, date) FROM PUBLIC, anon, authenticated;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION set_tds_certificate(uuid, date) TO authenticated;--> statement-breakpoint
 
 -- ---- Receipts and credit notes: never changed or deleted once made ----
 -- Only the person who made one goes, when their account is deleted.
@@ -184,6 +224,10 @@ BEGIN
   IF EXISTS (SELECT 1 FROM receipts WHERE payment_id = p.id) THEN
     RAISE EXCEPTION 'receipt_exists';
   END IF;
+  IF NEW.issue_on < p.received_on THEN
+    RAISE EXCEPTION 'receipt_date';
+  END IF;
+  IF current_setting('role', true) = 'authenticated' THEN NEW.created_by := auth.uid(); END IF;
   NEW.invoice_id := p.invoice_id;
   NEW.financial_year := financial_year_of(NEW.issue_on);
   NEW.number := next_series_number(NEW.workspace_id, 'receipt', NEW.financial_year);
@@ -228,6 +272,7 @@ BEGIN
   IF v_left < 0 THEN
     RAISE EXCEPTION 'credit_note_over';
   END IF;
+  IF current_setting('role', true) = 'authenticated' THEN NEW.created_by := auth.uid(); END IF;
   NEW.client_id := v.client_id;
   NEW.type := v.type;
   NEW.supplier_state_code := v.supplier_state_code;
@@ -389,13 +434,63 @@ $$;--> statement-breakpoint
 CREATE TRIGGER payment_claims_guard BEFORE UPDATE ON payment_claims
   FOR EACH ROW EXECUTE FUNCTION guard_payment_claim();--> statement-breakpoint
 
+-- The only way to answer one: with the payment it became (same invoice, no other claim's), or with
+-- none when the money isn't there.
+CREATE OR REPLACE FUNCTION public.decide_payment_claim(p_claim uuid, p_payment uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  c payment_claims;
+BEGIN
+  SELECT * INTO c FROM payment_claims WHERE id = p_claim FOR UPDATE;
+  IF c.id IS NULL OR NOT has_permission(c.workspace_id, 'invoices.write') THEN
+    RAISE EXCEPTION 'claim_not_found';
+  ELSIF c.status <> 'open' THEN
+    RAISE EXCEPTION 'claim_decided';
+  ELSIF p_payment IS NOT NULL AND (
+    NOT EXISTS (SELECT 1 FROM payments p WHERE p.id = p_payment AND p.invoice_id = c.invoice_id)
+    OR EXISTS (SELECT 1 FROM payment_claims o WHERE o.payment_id = p_payment)
+  ) THEN
+    RAISE EXCEPTION 'payment_not_found';
+  END IF;
+  UPDATE payment_claims SET payment_id = p_payment, decided_by = auth.uid(), decided_at = now(),
+    status = CASE WHEN p_payment IS NULL THEN 'dismissed'::payment_claim_status
+      ELSE 'confirmed'::payment_claim_status END
+  WHERE id = c.id;
+END;
+$$;--> statement-breakpoint
+
+-- Nothing is left to confirm once an invoice is settled another way or cancelled. Checked when the
+-- transaction commits, so a claim being confirmed is answered first.
+CREATE OR REPLACE FUNCTION public.close_settled_claims() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  UPDATE payment_claims SET status = 'dismissed', decided_at = now()
+    WHERE invoice_id = NEW.id AND status = 'open';
+  RETURN NULL;
+END;
+$$;--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER invoices_close_claims AFTER UPDATE ON invoices
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  WHEN (NEW.status IN ('paid', 'cancelled') AND OLD.status IS DISTINCT FROM NEW.status)
+  EXECUTE FUNCTION close_settled_claims();--> statement-breakpoint
+
 -- ---- The client portal ----
--- Beside portal_invoices(): what else settles the contact's invoices, and their claim if one is
--- waiting. And the agency's UPI ID, for its clients' contacts only.
+-- Beside portal_invoices(): what settles the contact's invoices (payments with their TDS and
+-- receipt, credit notes), and their claim if one is waiting. And the agency's UPI ID, for its
+-- clients' contacts only.
 CREATE OR REPLACE FUNCTION public.portal_settlements() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'invoiceId', i.id, 'tdsMinor', i.tds_minor::text, 'creditedMinor', i.credited_minor::text,
+    'payments', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id,
+        'amountMinor', p.amount_minor::text, 'tdsMinor', p.tds_minor::text, 'method', p.method,
+        'receivedOn', p.received_on, 'receipt', r.number, 'receiptOn', r.issue_on)
+        ORDER BY p.received_on, p.created_at), '[]'::jsonb)
+      FROM payments p LEFT JOIN receipts r ON r.payment_id = p.id WHERE p.invoice_id = i.id),
+    'creditNotes', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'number', n.number,
+        'issueOn', n.issue_on, 'reason', n.reason, 'totalMinor', n.total_minor::text)
+        ORDER BY n.issue_on, n.number), '[]'::jsonb)
+      FROM credit_notes n WHERE n.invoice_id = i.id),
     'claim', (SELECT jsonb_build_object('amountMinor', c.amount_minor::text, 'paidOn', c.paid_on,
         'createdAt', c.created_at)
       FROM payment_claims c WHERE c.invoice_id = i.id AND c.status = 'open')
@@ -411,7 +506,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
     SELECT 1 FROM clients c WHERE c.workspace_id = w.id AND is_client_contact_for(c.id));
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION claim_payment(uuid, bigint, date, payment_method, text), portal_settlements(),
-  portal_upi_id(uuid) FROM PUBLIC, anon;--> statement-breakpoint
+  portal_upi_id(uuid), decide_payment_claim(uuid, uuid) FROM PUBLIC, anon, authenticated;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION decide_payment_claim(uuid, uuid) TO authenticated;--> statement-breakpoint
+-- These run only from their triggers.
+REVOKE ALL ON FUNCTION apply_payment(), add_tds_certificate(), number_receipt(), apply_credit_note(),
+  check_credit_note_item(), check_credit_note_total(), guard_payment_claim(), close_settled_claims()
+  FROM PUBLIC, anon, authenticated;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION claim_payment(uuid, bigint, date, payment_method, text), portal_settlements(),
   portal_upi_id(uuid) TO authenticated, service_role;--> statement-breakpoint
 
@@ -427,23 +527,19 @@ ALTER TABLE credit_notes FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE credit_note_items ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE credit_note_items FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 
--- Supabase gives new tables every privilege by default. Certificates come only from a payment and
--- claims only through claim_payment(); receipts and credit notes are added, never changed.
+-- Supabase gives new tables every privilege by default. Certificates come from a payment, claims
+-- from claim_payment(), and their answers from the functions above; receipts and credit notes are
+-- added, never changed.
 REVOKE ALL ON tds_certificates, receipts, payment_claims, credit_notes, credit_note_items
   FROM PUBLIC, anon, authenticated, service_role;--> statement-breakpoint
 GRANT SELECT ON tds_certificates, payment_claims TO authenticated, service_role;--> statement-breakpoint
 GRANT SELECT, INSERT ON receipts, credit_notes, credit_note_items TO authenticated, service_role;--> statement-breakpoint
-GRANT UPDATE (status, received_on, file_path) ON tds_certificates TO authenticated, service_role;--> statement-breakpoint
-GRANT UPDATE (status, payment_id, decided_by, decided_at) ON payment_claims TO authenticated, service_role;--> statement-breakpoint
 
 -- Read: whoever may read the invoice. Write: whoever writes invoices.
 CREATE POLICY tds_certificates_select ON tds_certificates FOR SELECT TO authenticated
   USING (workspace_id IN (SELECT permitted_workspaces('invoices.read', 'all'))
     OR (workspace_id IN (SELECT permitted_workspaces('invoices.read', 'own'))
       AND EXISTS (SELECT 1 FROM invoices i WHERE i.id = invoice_id)));--> statement-breakpoint
-CREATE POLICY tds_certificates_update ON tds_certificates FOR UPDATE TO authenticated
-  USING (workspace_id IN (SELECT permitted_workspaces('invoices.write')))
-  WITH CHECK (workspace_id IN (SELECT permitted_workspaces('invoices.write')));--> statement-breakpoint
 CREATE POLICY receipts_select ON receipts FOR SELECT TO authenticated
   USING (workspace_id IN (SELECT permitted_workspaces('invoices.read', 'all'))
     OR (workspace_id IN (SELECT permitted_workspaces('invoices.read', 'own'))
@@ -454,9 +550,6 @@ CREATE POLICY payment_claims_select ON payment_claims FOR SELECT TO authenticate
   USING (workspace_id IN (SELECT permitted_workspaces('invoices.read', 'all'))
     OR (workspace_id IN (SELECT permitted_workspaces('invoices.read', 'own'))
       AND EXISTS (SELECT 1 FROM invoices i WHERE i.id = invoice_id)));--> statement-breakpoint
-CREATE POLICY payment_claims_update ON payment_claims FOR UPDATE TO authenticated
-  USING (workspace_id IN (SELECT permitted_workspaces('invoices.write')))
-  WITH CHECK (workspace_id IN (SELECT permitted_workspaces('invoices.write')));--> statement-breakpoint
 CREATE POLICY credit_notes_select ON credit_notes FOR SELECT TO authenticated
   USING (workspace_id IN (SELECT permitted_workspaces('invoices.read', 'all'))
     OR (workspace_id IN (SELECT permitted_workspaces('invoices.read', 'own'))

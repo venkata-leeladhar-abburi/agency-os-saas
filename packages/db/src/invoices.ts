@@ -9,6 +9,7 @@ import {
   readBillingLines,
   reminderSchedule,
   reminderStates,
+  remindersPausedUntil,
   remindersToSend,
   type InvoiceTotals,
   type PlaceOfSupply,
@@ -38,6 +39,14 @@ import {
   reminders,
   workspaces,
 } from './schema';
+import {
+  addReceipt,
+  claimMade,
+  dueOf,
+  openClaims,
+  settlementRecords,
+  type PaymentClaim,
+} from './settlement';
 import { hashToken, linkToken } from './tokens';
 
 export type Invoice = typeof invoices.$inferSelect;
@@ -536,7 +545,8 @@ export async function cancelInvoice(tx: Tx, invoiceId: string, actorId: string) 
     await call(() => tx.delete(invoices).where(eq(invoices.id, invoiceId)));
     return 'deleted' as const;
   }
-  if (inv.amountPaidMinor > 0n) throw new AccountError('invoice_has_payments');
+  if (inv.amountPaidMinor + inv.tdsMinor + inv.creditedMinor > 0n)
+    throw new AccountError('invoice_has_payments');
   await call(() =>
     tx
       .update(invoices)
@@ -555,21 +565,27 @@ export async function cancelInvoice(tx: Tx, invoiceId: string, actorId: string) 
 }
 
 export type PaymentInput = {
+  /** Zero when only a deduction is recorded, for a payment recorded earlier. */
   amountMinor: bigint;
+  /** Tax the client deducted from it, and the section of the law they did it under. */
+  tdsMinor?: bigint;
+  tdsSection?: string | null;
   receivedOn: string;
   method: PaymentMethod;
   reference?: string | null;
 };
 
 /**
- * Records money received by hand (bank transfer, Wise, cash…). The database refuses more than
- * is due and moves the invoice to partly paid or paid.
+ * Records money received by hand (bank transfer, Wise, cash…) and the tax the client deducted
+ * from it. The database refuses more than is due and moves the invoice to partly paid or paid.
+ * Money gets a receipt; a deduction leaves a certificate to collect.
  */
 export async function recordPayment(
   tx: Tx,
   invoiceId: string,
   input: PaymentInput,
   actorId: string,
+  now = new Date(),
 ) {
   const [inv] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId));
   if (!inv) throw new AccountError('invoice_not_found');
@@ -580,6 +596,8 @@ export async function recordPayment(
       workspaceId: inv.workspaceId,
       invoiceId,
       amountMinor: input.amountMinor,
+      tdsMinor: input.tdsMinor ?? 0n,
+      tdsSection: input.tdsSection ?? null,
       currency: inv.currency,
       method: input.method,
       receivedOn: input.receivedOn,
@@ -587,6 +605,15 @@ export async function recordPayment(
       recordedBy: actorId,
     }),
   );
+  const receipt =
+    input.amountMinor > 0n
+      ? await addReceipt(
+          tx,
+          { id, workspaceId: inv.workspaceId, invoiceId, receivedOn: input.receivedOn },
+          localDate(now, (await workspaceOf(tx, inv.workspaceId)).timeZone),
+          actorId,
+        )
+      : null;
   await tx.insert(auditLog).values({
     workspaceId: inv.workspaceId,
     actorId,
@@ -596,14 +623,17 @@ export async function recordPayment(
     changes: {
       number: inv.number,
       amountMinor: input.amountMinor.toString(),
+      currency: inv.currency,
       method: input.method,
+      ...(input.tdsMinor ? { tdsMinor: input.tdsMinor.toString() } : {}),
+      ...(receipt ? { receipt: receipt.number } : {}),
     },
   });
   return id;
 }
 
 function view(inv: Invoice, today: string): InvoiceView {
-  const dueMinor = inv.totalMinor - inv.amountPaidMinor;
+  const dueMinor = dueOf(inv);
   const late = (inv.status === 'issued' || inv.status === 'partially_paid') && inv.dueOn < today;
   return { ...inv, status: late ? 'overdue' : inv.status, dueMinor };
 }
@@ -631,8 +661,8 @@ export async function getInvoice(
 }
 
 /**
- * Invoices with their client, lines, payments and reminders, in six queries however many (the
- * dashboard and export read them all). In the order asked; missing ones are left out.
+ * Invoices with their client, lines, payments, what else settles them and reminders, in a fixed
+ * number of queries however many (the dashboard and export read them all). In the order asked; missing ones are left out.
  */
 export async function getInvoices(
   tx: Tx,
@@ -643,7 +673,7 @@ export async function getInvoices(
   const rows = await tx.select().from(invoices).where(inArray(invoices.id, invoiceIds));
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
-  const [clientRows, items, paid, sent] = await Promise.all([
+  const [clientRows, items, paid, sent, records] = await Promise.all([
     tx
       .select()
       .from(clients)
@@ -659,6 +689,7 @@ export async function getInvoices(
       .where(inArray(payments.invoiceId, ids))
       .orderBy(asc(payments.receivedOn), asc(payments.createdAt)),
     tx.select().from(reminders).where(inArray(reminders.invoiceId, ids)),
+    settlementRecords(tx, ids),
   ]);
   const zones = new Map<string, string>();
   for (const w of new Set(rows.map((r) => r.workspaceId)))
@@ -676,7 +707,9 @@ export async function getInvoices(
   return rows
     .sort((a, b) => order.get(a.id)! - order.get(b.id)!)
     .map((inv) => {
-      const today = localDate(now, zones.get(inv.workspaceId)!);
+      const zone = zones.get(inv.workspaceId)!;
+      const today = localDate(now, zone);
+      const settled = records(inv.id);
       return {
         invoice: view(inv, today),
         /** The stored row, for totalsOfInvoice. */
@@ -684,7 +717,8 @@ export async function getInvoices(
         client: clientOf.get(inv.clientId)!,
         items: itemsOf.get(inv.id) ?? [],
         payments: paidOf.get(inv.id) ?? [],
-        reminders: reminderViews(inv, sentOf.get(inv.id) ?? [], today),
+        settled,
+        reminders: reminderViews(inv, sentOf.get(inv.id) ?? [], today, settled.claim, zone),
         payToken:
           secret && inv.publicTokenHash && inv.status !== 'cancelled'
             ? payLinkToken(secret, inv)
@@ -697,12 +731,23 @@ function reminderViews(
   inv: Invoice,
   sent: { scheduledFor: string; sentAt: Date }[],
   today: string,
+  claim: PaymentClaim | null,
+  timeZone: string,
 ): ReminderView[] | null {
   if (!inv.issueOn || inv.status === 'cancelled') return null;
   return reminderStates(
     reminderSchedule({ issuedOn: inv.issueOn, dueOn: inv.dueOn }),
     sent.map((s) => ({ on: s.scheduledFor, sentAt: s.sentAt.toISOString() })),
-    { today, paid: inv.status === 'paid', enabled: inv.remindersEnabled },
+    {
+      today,
+      paid: inv.status === 'paid',
+      enabled: inv.remindersEnabled,
+      // They wait a few days while the client says they've paid.
+      pausedUntil: remindersPausedUntil(
+        claimMade(claim, (at) => localDate(at, timeZone)),
+        today,
+      ),
+    },
   );
 }
 
@@ -729,11 +774,16 @@ export async function remindersDue(db: Db, workspaceId: string, now = new Date()
           isNull(invoices.deletedAt),
         ),
       );
+    const claims = await openClaims(
+      tx,
+      open.map((o) => o.invoice.id),
+    );
     const out: { invoiceId: string; email: string; reminder: ReminderView }[] = [];
     for (const { invoice, email } of open) {
       if (!email) continue;
       const sent = await tx.select().from(reminders).where(eq(reminders.invoiceId, invoice.id));
-      const views = reminderViews(invoice, sent, today);
+      const claim = claims.find((c) => c.invoiceId === invoice.id) ?? null;
+      const views = reminderViews(invoice, sent, today, claim, w.timeZone);
       const next = views ? remindersToSend(views) : null;
       if (next) out.push({ invoiceId: invoice.id, email, reminder: next });
     }
@@ -798,6 +848,7 @@ export async function invoiceByLink(db: Db, token: string, now = new Date()) {
     const paid = await tx
       .select({
         amountMinor: payments.amountMinor,
+        tdsMinor: payments.tdsMinor,
         method: payments.method,
         receivedOn: payments.receivedOn,
       })
@@ -834,7 +885,7 @@ export async function payLinkInvoice(db: Db, token: string) {
       .from(invoices)
       .where(and(eq(invoices.workspaceId, ws), eq(invoices.publicTokenHash, hashToken(token))));
     if (!inv?.number) throw new AccountError('invoice_link_invalid');
-    const [client, settings, items, paid] = await Promise.all([
+    const [client, settings, items, paid, records] = await Promise.all([
       getClient(tx, inv.clientId),
       workspaceSettings(tx, ws),
       tx
@@ -847,9 +898,10 @@ export async function payLinkInvoice(db: Db, token: string) {
         .from(payments)
         .where(eq(payments.invoiceId, inv.id))
         .orderBy(asc(payments.receivedOn)),
+      settlementRecords(tx, [inv.id]),
     ]);
     if (!client) throw new AccountError('invoice_link_invalid');
-    return { invoice: inv, client, settings, items, payments: paid };
+    return { invoice: inv, client, settings, items, payments: paid, settled: records(inv.id) };
   });
 }
 
@@ -892,6 +944,13 @@ export async function recordOnlinePayment(
         .returning({ id: payments.id }),
     );
     if (!inserted.length) return { duplicate: true as const };
+    const { timeZone } = await workspaceOf(tx, ws);
+    await addReceipt(
+      tx,
+      { id: inserted[0]!.id, workspaceId: ws, invoiceId: inv.id, receivedOn: input.receivedOn },
+      localDate(new Date(), timeZone),
+      null,
+    );
     const owners = await tx
       .select({ userId: memberships.userId })
       .from(memberships)
@@ -932,8 +991,45 @@ export type PortalInvoiceFull = TaxFields & {
   issueOn: string;
   dueOn: string;
   items: (InvoiceItemInput & { sacCode: string | null; discountMinor: bigint })[];
-  payments: { id: string; amountMinor: bigint; method: string; receivedOn: string }[];
+  payments: {
+    id: string;
+    amountMinor: bigint;
+    tdsMinor: bigint;
+    method: string;
+    receivedOn: string;
+    receipt: { number: string; issueOn: string } | null;
+  }[];
+  creditNotes: {
+    id: string;
+    number: string;
+    issueOn: string;
+    reason: string;
+    totalMinor: bigint;
+  }[];
+  /** What they told the agency they paid, while it waits for an answer. */
+  claim: { amountMinor: bigint; paidOn: string; createdAt: string } | null;
   totals: InvoiceTotals;
+};
+
+type SettledJson = {
+  invoiceId: string;
+  payments: {
+    id: string;
+    amountMinor: string;
+    tdsMinor: string;
+    method: string;
+    receivedOn: string;
+    receipt: string | null;
+    receiptOn: string | null;
+  }[];
+  creditNotes: {
+    id: string;
+    number: string;
+    issueOn: string;
+    reason: string;
+    totalMinor: string;
+  }[];
+  claim: { amountMinor: string; paidOn: string; createdAt: string } | null;
 };
 
 /**
@@ -941,9 +1037,10 @@ export type PortalInvoiceFull = TaxFields & {
  * issued with), as the portal shows and prints them.
  */
 export async function portalInvoiceList(tx: Tx): Promise<PortalInvoiceFull[]> {
-  const [row] = await tx.execute<{ list: Record<string, unknown>[] }>(
-    sql`select portal_invoices() as list`,
+  const [row] = await tx.execute<{ list: Record<string, unknown>[]; settled: SettledJson[] }>(
+    sql`select portal_invoices() as list, portal_settlements() as settled`,
   );
+  const settled = new Map((row?.settled ?? []).map((s) => [s.invoiceId, s]));
   return (row?.list ?? []).map((x) => {
     const tax: TaxFields = {
       currency: x.currency as string,
@@ -962,6 +1059,7 @@ export async function portalInvoiceList(tx: Tx): Promise<PortalInvoiceFull[]> {
       discountMinor: BigInt(it.discountMinor as string),
       taxRateBp: it.taxRateBp as number,
     }));
+    const s = settled.get(x.id as string);
     return {
       ...tax,
       id: x.id as string,
@@ -972,12 +1070,19 @@ export async function portalInvoiceList(tx: Tx): Promise<PortalInvoiceFull[]> {
       issueOn: x.issueOn as string,
       dueOn: x.dueOn as string,
       items,
-      payments: ((x.payments as Record<string, unknown>[] | null) ?? []).map((p) => ({
-        id: p.id as string,
-        amountMinor: BigInt(p.amountMinor as string),
-        method: p.method as string,
-        receivedOn: p.receivedOn as string,
+      payments: (s?.payments ?? []).map((p) => ({
+        id: p.id,
+        amountMinor: BigInt(p.amountMinor),
+        tdsMinor: BigInt(p.tdsMinor),
+        method: p.method,
+        receivedOn: p.receivedOn,
+        receipt: p.receipt ? { number: p.receipt, issueOn: p.receiptOn! } : null,
       })),
+      creditNotes: (s?.creditNotes ?? []).map((n) => ({
+        ...n,
+        totalMinor: BigInt(n.totalMinor),
+      })),
+      claim: s?.claim ? { ...s.claim, amountMinor: BigInt(s.claim.amountMinor) } : null,
       totals: totalsFor(tax, items),
     };
   });
@@ -1115,7 +1220,7 @@ export async function invoiceEmailFacts(tx: Tx, invoiceId: string) {
     status: inv.status,
     currency: inv.currency,
     totalMinor: inv.totalMinor,
-    dueMinor: inv.totalMinor - inv.amountPaidMinor,
+    dueMinor: dueOf(inv),
     dueOn: inv.dueOn,
     contactName: contact?.name ?? null,
     agency: { name: ws.name, brandColor: ws.brandColor },
@@ -1167,7 +1272,7 @@ export async function notifyOverdue(db: Db, workspaceId: string, now = new Date(
           invoiceId: inv.id,
           number: inv.number,
           client,
-          amountMinor: (inv.totalMinor - inv.amountPaidMinor).toString(),
+          amountMinor: dueOf(inv).toString(),
           currency: inv.currency,
           dueOn: inv.dueOn,
         },

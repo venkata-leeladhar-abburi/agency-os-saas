@@ -25,6 +25,7 @@ const REMINDER_TONE: Record<ReminderState, BadgeProps['tone']> = {
   sent: 'success',
   due: 'warning',
   scheduled: 'neutral',
+  paused: 'neutral',
   skipped: 'neutral',
   cancelled: 'neutral',
 };
