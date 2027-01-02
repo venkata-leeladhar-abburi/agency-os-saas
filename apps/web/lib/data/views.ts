@@ -10,6 +10,8 @@ import {
   type BillingState,
   type InvoiceTotals,
   type ProposalBlock,
+  settledLabel,
+  settlement,
 } from '@agency-os/core';
 import type { LineFields } from '../forms';
 import type { Client, Invoice, Lead, Proposal, Quote, StageId, WorkspaceSettings } from './types';
@@ -150,44 +152,44 @@ export type InvoiceState = {
   status: 'draft' | 'due' | 'overdue' | 'paid' | 'partially_paid';
   statusText: string;
   paidMinor: bigint;
+  /** Tax the client deducted, and what credit notes took off. */
+  tdsMinor: bigint;
+  creditedMinor: bigint;
   dueMinor: bigint;
 };
 
 export function invoiceState(
-  invoice: Pick<Invoice, 'number' | 'dueOn' | 'payments' | 'currency' | 'cancelled'>,
+  invoice: Pick<
+    Invoice,
+    'number' | 'dueOn' | 'payments' | 'currency' | 'cancelled' | 'creditNotes'
+  >,
   totalMinor: bigint,
   now = new Date(),
 ): InvoiceState {
   const paidMinor = invoice.payments.reduce((sum, p) => sum + p.amountMinor, 0n);
-  const dueMinor = totalMinor - paidMinor;
-  if (!invoice.number) return { status: 'draft', statusText: 'Draft', paidMinor, dueMinor };
+  const tdsMinor = invoice.payments.reduce((sum, p) => sum + (p.tdsMinor ?? 0n), 0n);
+  const creditedMinor = (invoice.creditNotes ?? []).reduce((sum, n) => sum + n.totalMinor, 0n);
+  const parts = { receivedMinor: paidMinor, tdsMinor, creditedMinor };
+  const sofar = paidMinor + tdsMinor + creditedMinor;
+  // Example invoices are worked out again when the tax settings change, so the total may drop
+  // below what is settled; the database keeps the total as it was issued.
+  const { dueMinor, settled, partly } = settlement({
+    totalMinor: totalMinor < sofar ? sofar : totalMinor,
+    ...parts,
+  });
+  const as = (
+    status: InvoiceState['status'],
+    statusText: string,
+    due = dueMinor,
+  ): InvoiceState => ({ status, statusText, paidMinor, tdsMinor, creditedMinor, dueMinor: due });
+  if (!invoice.number) return as('draft', 'Draft');
   // Nothing is owed on a cancelled invoice. The lists show it as quiet as a draft.
-  if (invoice.cancelled)
-    return { status: 'draft', statusText: 'Cancelled', paidMinor, dueMinor: 0n };
-  if (dueMinor <= 0n) return { status: 'paid', statusText: 'Paid', paidMinor, dueMinor: 0n };
+  if (invoice.cancelled) return as('draft', 'Cancelled', 0n);
+  if (settled) return as('paid', settledLabel(parts));
   const lateBy = daysBetween(invoice.dueOn, istDate(now));
-  if (lateBy > 0) {
-    return {
-      status: 'overdue',
-      statusText: `${lateBy} ${lateBy === 1 ? 'day' : 'days'} overdue`,
-      paidMinor,
-      dueMinor,
-    };
-  }
-  if (paidMinor > 0n) {
-    return {
-      status: 'partially_paid',
-      statusText: `${formatMoney(dueMinor, invoice.currency)} due`,
-      paidMinor,
-      dueMinor,
-    };
-  }
-  return {
-    status: 'due',
-    statusText: `Due ${formatDate(invoice.dueOn, { year: false })}`,
-    paidMinor,
-    dueMinor,
-  };
+  if (lateBy > 0) return as('overdue', `${lateBy} ${lateBy === 1 ? 'day' : 'days'} overdue`);
+  if (partly) return as('partially_paid', `${formatMoney(dueMinor, invoice.currency)} due`);
+  return as('due', `Due ${formatDate(invoice.dueOn, { year: false })}`);
 }
 
 export const DOCUMENT_TYPE_LABELS: Record<InvoiceTotals['documentType'], string> = {

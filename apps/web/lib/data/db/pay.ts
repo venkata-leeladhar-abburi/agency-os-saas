@@ -9,7 +9,15 @@ export async function payLinkFor(token: string, now = new Date(), db = database(
   if (!db) return null;
   try {
     const found = await payLinkInvoice(db, token);
-    const invoice = invoiceFromDb(found.invoice, found.items, found.payments, null, token);
+    const invoice = invoiceFromDb(
+      found.invoice,
+      found.items,
+      found.payments,
+      null,
+      token,
+      null,
+      found.settled,
+    );
     const totals = totalsOfInvoice(found.invoice, found.items);
     const settings = settingsFromDb(found.settings);
     return {

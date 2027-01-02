@@ -22,6 +22,34 @@ export type CreditNote = typeof creditNotes.$inferSelect;
 export type CreditNoteItem = typeof creditNoteItems.$inferSelect;
 export type CreditNoteFull = CreditNote & { items: CreditNoteItem[] };
 
+/** A credit note as its page, PDF and the client's portal show it. */
+export type CreditNoteView = Pick<
+  CreditNote,
+  | 'id'
+  | 'number'
+  | 'issueOn'
+  | 'reason'
+  | 'subtotalMinor'
+  | 'cgstMinor'
+  | 'sgstMinor'
+  | 'igstMinor'
+  | 'roundOffMinor'
+  | 'totalMinor'
+> & {
+  items: Pick<
+    CreditNoteItem,
+    | 'position'
+    | 'description'
+    | 'sacCode'
+    | 'taxRateBp'
+    | 'taxableMinor'
+    | 'cgstMinor'
+    | 'sgstMinor'
+    | 'igstMinor'
+    | 'amountMinor'
+  >[];
+};
+
 type Amounts = Pick<
   typeof invoices.$inferSelect,
   'totalMinor' | 'amountPaidMinor' | 'tdsMinor' | 'creditedMinor'

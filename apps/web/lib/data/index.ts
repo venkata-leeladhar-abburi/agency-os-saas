@@ -5,6 +5,7 @@
 // shapes the screens receive stay the same.
 import { randomBytes } from 'node:crypto';
 import {
+  can,
   formatDate,
   formatInvoiceNumber,
   formatMoney,
@@ -12,6 +13,7 @@ import {
   PLAN_DETAILS,
   moneySummary,
   reminderSchedule,
+  remindersPausedUntil,
   reminderStates,
   winRate,
 } from '@agency-os/core';
@@ -32,6 +34,7 @@ import {
   takeInvoiceNumber,
 } from './billing';
 import { ctxFor } from './ctx';
+import { addExamplePayment } from './example-money';
 import * as dbInvoices from './db/invoices';
 import * as dbPeople from './db/people';
 import * as dbPortal from './db/portal';
@@ -536,7 +539,7 @@ async function exampleInvoices(): Promise<InvoiceRow[]> {
       status: state.status,
       statusText: state.statusText,
       paidThisMonth: inv.payments.some(
-        (p) => p.receivedOn.slice(0, 7) === istDate(new Date()).slice(0, 7),
+        (p) => p.amountMinor > 0n && p.receivedOn.slice(0, 7) === istDate(new Date()).slice(0, 7),
       ),
     };
   });
@@ -581,13 +584,15 @@ function exampleCancelInvoice(id: string): 'deleted' | 'cancelled' {
   const s = store();
   const inv = s.invoices.find((i) => i.id === id);
   if (!inv) throw new AccountError('invoice_not_found');
-  if (inv.payments.length) throw new AccountError('invoice_has_payments');
+  if (inv.payments.length || inv.creditNotes?.length)
+    throw new AccountError('invoice_has_payments');
   for (const part of s.billingItems) if (part.invoiceId === id) part.invoiceId = null;
   if (!inv.number) {
     s.invoices = s.invoices.filter((i) => i.id !== id);
     return 'deleted';
   }
   inv.cancelled = true;
+  inv.claim = null;
   inv.billingItemId = null;
   return 'cancelled';
 }
@@ -598,7 +603,14 @@ export function invoiceReminders(inv: Invoice, paid: boolean, now = new Date()) 
   return reminderStates(
     reminderSchedule({ issuedOn: inv.issuedOn, dueOn: inv.dueOn }),
     inv.remindersSent,
-    { today: istDate(now), paid, enabled: inv.reminders },
+    {
+      today: istDate(now),
+      paid,
+      enabled: inv.reminders,
+      pausedUntil: inv.claim
+        ? remindersPausedUntil({ status: 'open', madeOn: istDate(inv.claim.madeAt) }, istDate(now))
+        : null,
+    },
   );
 }
 
@@ -624,13 +636,7 @@ async function exampleIssueInvoice(id: string) {
 
 async function exampleRecordPayment(id: string, input: PaymentInput) {
   const inv = store().invoices.find((i) => i.id === id);
-  inv?.payments.push({
-    id: newId('pay'),
-    amountMinor: input.amountMinor,
-    receivedOn: input.receivedOn,
-    method: input.method,
-    reference: input.reference,
-  });
+  if (inv) addExamplePayment(inv, input);
 }
 
 // ---------- Workspace ----------
@@ -676,6 +682,8 @@ export type Overview = {
   tasks: Task[];
   /** The signed-in member's name: whose tasks are "mine". */
   me: string;
+  /** They record payments, so "I've paid" messages are theirs to check. */
+  answersClaims?: boolean;
 };
 
 function exampleOverview(): Overview {
@@ -689,6 +697,7 @@ function exampleOverview(): Overview {
     members: s.members,
     tasks: s.tasks,
     me: EXAMPLE_USER.name,
+    answersClaims: true,
   };
 }
 
@@ -703,7 +712,11 @@ export function overviewOf(snap: dbSnapshot.Snapshot): Overview {
 
 async function overview(slug?: string): Promise<Overview> {
   const ctx = await ctxFor(slug);
-  return ctx ? overviewOf(await dbSnapshot.snapshot(ctx)) : exampleOverview();
+  if (!ctx) return exampleOverview();
+  return {
+    ...overviewOf(await dbSnapshot.snapshot(ctx)),
+    answersClaims: can(ctx.role, 'invoices.write'),
+  };
 }
 
 export async function dashboard(slug?: string, now = new Date()) {
@@ -786,7 +799,7 @@ export function dashboardFrom(s: Overview, now = new Date()) {
 
 export type TodayItem = {
   id: string;
-  group: 'Follow-ups' | 'Tasks' | 'Approvals waiting' | 'Invoices';
+  group: 'Payments to check' | 'Follow-ups' | 'Tasks' | 'Approvals waiting' | 'Invoices';
   title: string;
   meta: string;
   href: string;
@@ -801,6 +814,18 @@ export async function today(slug: string): Promise<TodayItem[]> {
 export function todayFrom(s: Overview, slug: string, now = new Date()): TodayItem[] {
   const todayOn = istDate(now);
   const items: TodayItem[] = [];
+  if (s.answersClaims)
+    for (const { invoice, client, cancelled } of s.invoices) {
+      if (!invoice.claim || cancelled) continue;
+      items.push({
+        id: `claim-${invoice.id}`,
+        group: 'Payments to check',
+        title: `${client.name} says they’ve paid ${formatMoney(invoice.claim.amountMinor, invoice.currency)}`,
+        meta: `${invoice.number} · ${formatDate(invoice.claim.paidOn, { year: false })}`,
+        href: `/w/${slug}/invoices/${invoice.id}`,
+        overdue: false,
+      });
+    }
   for (const l of s.leads) {
     if (!l.followUpAt || istDate(l.followUpAt) > todayOn) continue;
     const f = followUp(l.followUpAt, now)!;

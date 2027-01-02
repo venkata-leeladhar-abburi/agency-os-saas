@@ -280,6 +280,7 @@ const CATEGORY_KIND: Record<NotificationCategory, NotificationKey> = {
   gate_decided: 'gate.decided',
   task_mentioned: 'task.assigned',
   payment_received: 'payment.received',
+  payment_claimed: 'payment.claimed',
   message: 'message.posted',
 };
 
@@ -366,6 +367,15 @@ export function notificationText(
         detail:
           typeof p.amountMinor === 'string'
             ? formatMoney(BigInt(p.amountMinor), str(p.currency, 'INR'))
+            : '',
+        href: `/invoices/${str(p.invoiceId)}`,
+      };
+    case 'payment.claimed':
+      return {
+        title: `${client} says they’ve paid ${str(p.number, 'an invoice')}`,
+        detail:
+          typeof p.amountMinor === 'string'
+            ? `${formatMoney(BigInt(p.amountMinor), str(p.currency, 'INR'))} · check your account`
             : '',
         href: `/invoices/${str(p.invoiceId)}`,
       };
@@ -457,7 +467,11 @@ function auditWords(
     (subjectType ? subjectType[0]!.toUpperCase() + subjectType.slice(1) : '—');
   const detail = Object.entries(changes)
     .filter(([k, v]) => !['number', 'email', 'name', 'signer'].includes(k) && v !== null)
-    .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
+    .map(([k, v]) =>
+      k.endsWith('Minor') && typeof v === 'string' && /^\d+$/.test(v)
+        ? `${k.slice(0, -5)}: ${formatMoney(BigInt(v), str(changes.currency, 'INR'))}`
+        : `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`,
+    )
     .join(' · ')
     .slice(0, 160);
   return { subject, detail };

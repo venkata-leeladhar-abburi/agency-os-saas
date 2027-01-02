@@ -121,7 +121,8 @@ export async function billingFor(ctx: WorkspaceCtx, projectId: string, now = new
     const issued = rows.flatMap((r) => (r.invoiceId && r.state !== 'draft' ? [r.invoiceId] : []));
     const invoices = (await getInvoices(tx, issued, { now })).map(({ row }) => ({
       totalMinor: row.totalMinor,
-      paidMinor: row.amountPaidMinor,
+      // Tax the client deducted is their payment too, made to the government.
+      paidMinor: row.amountPaidMinor + row.tdsMinor,
     }));
     return { rows, invoices };
   });

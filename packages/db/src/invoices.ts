@@ -45,6 +45,7 @@ import {
   dueOf,
   openClaims,
   settlementRecords,
+  type CreditNoteView,
   type PaymentClaim,
 } from './settlement';
 import { hashToken, linkToken } from './tokens';
@@ -999,17 +1000,20 @@ export type PortalInvoiceFull = TaxFields & {
     receivedOn: string;
     receipt: { number: string; issueOn: string } | null;
   }[];
-  creditNotes: {
-    id: string;
-    number: string;
-    issueOn: string;
-    reason: string;
-    totalMinor: bigint;
-  }[];
+  creditNotes: CreditNoteView[];
   /** What they told the agency they paid, while it waits for an answer. */
   claim: { amountMinor: bigint; paidOn: string; createdAt: string } | null;
   totals: InvoiceTotals;
 };
+
+/** The same record with its amounts as text, as JSON from the database has them. */
+type Texts<T> = {
+  [K in keyof T]: T[K] extends bigint ? string : T[K] extends (infer U)[] ? Texts<U>[] : T[K];
+};
+const amountsOf = <T extends object>(row: Texts<T>): T =>
+  Object.fromEntries(
+    Object.entries(row).map(([k, v]) => [k, k.endsWith('Minor') ? BigInt(v as string) : v]),
+  ) as T;
 
 type SettledJson = {
   invoiceId: string;
@@ -1022,13 +1026,7 @@ type SettledJson = {
     receipt: string | null;
     receiptOn: string | null;
   }[];
-  creditNotes: {
-    id: string;
-    number: string;
-    issueOn: string;
-    reason: string;
-    totalMinor: string;
-  }[];
+  creditNotes: Texts<CreditNoteView>[];
   claim: { amountMinor: string; paidOn: string; createdAt: string } | null;
 };
 
@@ -1079,8 +1077,8 @@ export async function portalInvoiceList(tx: Tx): Promise<PortalInvoiceFull[]> {
         receipt: p.receipt ? { number: p.receipt, issueOn: p.receiptOn! } : null,
       })),
       creditNotes: (s?.creditNotes ?? []).map((n) => ({
-        ...n,
-        totalMinor: BigInt(n.totalMinor),
+        ...amountsOf<Omit<CreditNoteView, 'items'>>(n),
+        items: n.items.map((i) => amountsOf<CreditNoteView['items'][number]>(i)),
       })),
       claim: s?.claim ? { ...s.claim, amountMinor: BigInt(s.claim.amountMinor) } : null,
       totals: totalsFor(tax, items),
@@ -1143,6 +1141,7 @@ export async function invoicesPaidIn(tx: Tx, workspaceId: string, month: string)
     .where(
       and(
         eq(payments.workspaceId, workspaceId),
+        sql`${payments.amountMinor} > 0`,
         gte(payments.receivedOn, `${month}-01`),
         sql`${payments.receivedOn} < (${`${month}-01`}::date + interval '1 month')`,
       ),

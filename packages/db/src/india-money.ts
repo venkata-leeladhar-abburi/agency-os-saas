@@ -422,6 +422,16 @@ export async function issueCreditNote(
   return { id, number: made!.number };
 }
 
+/** The invoice a credit note is for; null when it doesn't exist or the person can't see it. */
+export async function creditNoteInvoice(tx: Tx, id: string): Promise<string | null> {
+  if (!isUuid(id)) return null;
+  const [n] = await tx
+    .select({ invoiceId: creditNotes.invoiceId })
+    .from(creditNotes)
+    .where(eq(creditNotes.id, id));
+  return n?.invoiceId ?? null;
+}
+
 // ---- The month's GST figures ----
 
 /** A month's issued invoices (cancelled ones keep their number) and credit notes, for gstExport(). */

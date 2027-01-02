@@ -1,11 +1,15 @@
 // Form checks for the workspace screens. Pure: they take the submitted fields and return either
 // clean values or one message per field that says how to fix it (content-style.md).
 import {
-  applyPayment,
+  applySettlement,
   calculateQuote,
   checkSchedule,
+  checkUpiId,
   divRoundHalfUp,
   emptyParts,
+  isTdsRate,
+  MAX_CLAIM_REFERENCE,
+  MAX_CREDIT_REASON,
   parseDecimal,
   parseHexColour,
   DEFAULT_SERVICES,
@@ -16,6 +20,7 @@ import {
   parseMoney,
   SEVEN_PHASES,
   splitQuote,
+  tdsRate,
   validateGstin,
   validateInvoicePrefix,
   type InvoiceLineInput,
@@ -25,6 +30,7 @@ import {
   type ScheduleDue,
 } from '@agency-os/core';
 import { isEmail, normaliseIndianPhone } from './auth/helpers';
+import type { ClaimInput } from './data/money-types';
 import type { PaymentMethod } from './data/types';
 
 export type Fields = Record<string, string>;
@@ -398,21 +404,57 @@ export type PaymentInput = {
   receivedOn: string;
   method: PaymentMethod;
   reference: string | null;
+  /** Tax the client deducted from it, and the section of the Act they used. */
+  tdsMinor?: bigint;
+  tdsSection?: string | null;
   status: 'paid' | 'partially_paid';
+};
+
+export type PayableInvoice = {
+  currency: string;
+  totalMinor: bigint;
+  paidMinor: bigint;
+  tdsMinor?: bigint;
+  creditedMinor?: bigint;
+  /** The invoice before GST: TDS is never more than this. */
+  subtotalMinor?: bigint;
+  /** The client is in India and the invoice is in rupees. */
+  tdsApplies?: boolean;
 };
 
 export function checkPayment(
   f: Fields,
-  invoice: { currency: string; totalMinor: bigint; paidMinor: bigint },
+  invoice: PayableInvoice,
   today: string,
 ): Checked<PaymentInput> {
   const errors: Errors = {};
+  const deducted = f.tds === 'on' && Boolean(invoice.tdsApplies);
   const amountMinor = money(text(f, 'amount'), invoice.currency);
+  const tdsMinor = deducted ? money(text(f, 'tdsAmount'), invoice.currency) : 0n;
   let status: PaymentInput['status'] = 'partially_paid';
+  let tdsSection: string | null = null;
+  if (deducted) {
+    const rate = text(f, 'tdsRate');
+    if (isTdsRate(rate)) tdsSection = tdsRate(rate).section;
+    else errors.tdsRate = 'Pick what the client deducted it for.';
+    if (tdsMinor === null || tdsMinor <= 0n) errors.tdsAmount = 'Enter the TDS amount.';
+    else if (
+      invoice.subtotalMinor !== undefined &&
+      tdsMinor + (invoice.tdsMinor ?? 0n) > invoice.subtotalMinor
+    )
+      errors.tdsAmount = 'The TDS is more than the invoice’s value before GST. Check the amount.';
+  }
   if (amountMinor === null || !text(f, 'amount')) errors.amount = 'Enter the amount received.';
-  else {
-    const result = applyPayment(invoice.totalMinor, invoice.paidMinor, amountMinor, (m) =>
-      formatMoney(m, invoice.currency),
+  else if (tdsMinor !== null && !errors.tdsAmount) {
+    const result = applySettlement(
+      {
+        totalMinor: invoice.totalMinor,
+        receivedMinor: invoice.paidMinor,
+        tdsMinor: invoice.tdsMinor,
+        creditedMinor: invoice.creditedMinor,
+      },
+      { receivedMinor: amountMinor, tdsMinor },
+      (m) => formatMoney(m, invoice.currency),
     );
     if (result.ok) status = result.status;
     else errors.amount = result.error;
@@ -432,9 +474,61 @@ export function checkPayment(
       receivedOn,
       method,
       reference: optional(f, 'reference'),
+      tdsMinor: tdsMinor!,
+      tdsSection,
       status,
     },
   };
+}
+
+/** How a client may say they paid: what reaches the agency without a payment page. */
+export const CLAIM_METHODS = PAYMENT_METHODS.filter((m) => m.value !== 'cash');
+
+/** "I've paid", from the client. */
+export function checkClaim(
+  f: Fields,
+  invoice: { currency: string; dueMinor: bigint },
+  today: string,
+): Checked<ClaimInput> {
+  const errors: Errors = {};
+  const amountMinor = money(text(f, 'amount'), invoice.currency);
+  if (!text(f, 'amount') || amountMinor === null || amountMinor <= 0n)
+    errors.amount = 'Enter the amount you paid.';
+  else if (amountMinor > invoice.dueMinor)
+    errors.amount = `This is more than the amount due (${formatMoney(invoice.dueMinor, invoice.currency)}).`;
+  const paidOn = text(f, 'paidOn');
+  if (!ISO_DATE.test(paidOn)) errors.paidOn = 'Pick the day you paid.';
+  else if (paidOn > today) errors.paidOn = 'That date is in the future. Pick today or earlier.';
+  const method = text(f, 'method') as PaymentMethod;
+  if (!CLAIM_METHODS.some((m) => m.value === method)) errors.method = 'Pick how you paid.';
+  const reference = optional(f, 'reference');
+  if (reference && reference.length > MAX_CLAIM_REFERENCE)
+    errors.reference = `Keep the reference under ${MAX_CLAIM_REFERENCE} characters.`;
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { amountMinor: amountMinor!, paidOn, method, reference } };
+}
+
+/** A credit note: an amount before GST for each line of the invoice, and why. */
+export function checkCreditNote(
+  f: Fields,
+  lines: { left: bigint }[],
+  currency: string,
+): Checked<{ taxable: bigint[]; reason: string }> {
+  const errors: Errors = {};
+  const taxable = lines.map(({ left }, i) => {
+    const amount = money(text(f, `line-${i}`), currency);
+    if (amount === null || amount < 0n) errors[`line-${i}`] = 'Enter an amount, or leave it empty.';
+    else if (amount > left)
+      errors[`line-${i}`] = `Only ${formatMoney(left, currency)} is left on this line.`;
+    return amount ?? 0n;
+  });
+  if (!Object.keys(errors).length && taxable.every((t) => t === 0n))
+    errors['line-0'] = 'Enter the amount to take off.';
+  const reason = text(f, 'reason');
+  if (!reason || reason.length > MAX_CREDIT_REASON)
+    errors.reason = `Say why you’re issuing it, in under ${MAX_CREDIT_REASON} characters.`;
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { taxable, reason } };
 }
 
 // ---------- Settings ----------
@@ -449,6 +543,7 @@ export type SettingsInput = {
   services: string[];
   address: string | null;
   bank: BankDetails;
+  upiId: string | null;
   invoiceFooter: string;
 };
 
@@ -504,6 +599,12 @@ export function checkSettings(f: Fields, services: string[] = []): Checked<Setti
     errors.ifsc = 'Add the IFSC so clients in India can pay into this account.';
   if ((bank.accountNumber || bank.ifsc) && !bank.accountName)
     errors.accountName = 'Add the name on the account.';
+  let upiId: string | null = null;
+  if (text(f, 'upiId')) {
+    const result = checkUpiId(text(f, 'upiId'));
+    if (result.ok) upiId = result.upiId;
+    else errors.upiId = result.error;
+  }
   const invoiceFooter = text(f, 'invoiceFooter') || DEFAULT_INVOICE_FOOTER;
   if (invoiceFooter.length > 300) errors.invoiceFooter = 'Keep the footer under 300 characters.';
   if (Object.keys(errors).length) return { ok: false, errors };
@@ -519,6 +620,7 @@ export function checkSettings(f: Fields, services: string[] = []): Checked<Setti
       services: [...new Set(offered)],
       address,
       bank,
+      upiId,
       invoiceFooter,
     },
   };

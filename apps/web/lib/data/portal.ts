@@ -4,6 +4,7 @@
 import { formatDate, formatMoney } from '@agency-os/core';
 import type { PortalCtx } from '../server/portal';
 import * as db from './db/portal';
+import { addExamplePayment } from './example-money';
 import { notify } from './notifications';
 import { ONLINE_METHODS, type OnlineMethod } from './pay-methods';
 import { phaseNames } from './project-phases';
@@ -153,7 +154,8 @@ export async function portalHome(w: Who, slug: string) {
     .invoices.filter((i) => i.clientId === clientId && i.number && !i.cancelled)
     .map((i) => invoiceView(i, c));
   for (const v of invoices) {
-    if (v.state.dueMinor <= 0n) continue;
+    // Nothing to do while the agency checks a payment they said they made.
+    if (v.state.dueMinor <= 0n || v.invoice.claim) continue;
     needs.push({
       id: `pay-${v.invoice.id}`,
       kind: 'pay',
@@ -176,12 +178,14 @@ export async function portalHome(w: Who, slug: string) {
       .messages.filter((m) => projects.some((p) => p.id === m.projectId) && !m.fromClient)
       .map((m) => ({ id: `m-${m.id}`, who: m.who, text: 'sent you a message', at: m.at })),
     ...invoices.flatMap((v) =>
-      v.invoice.payments.map((pay) => ({
-        id: `p-${pay.id}`,
-        who: 'You',
-        text: `paid ${formatMoney(pay.amountMinor, v.invoice.currency)} for ${v.invoice.number}`,
-        at: `${pay.receivedOn}T12:00:00+05:30`,
-      })),
+      v.invoice.payments
+        .filter((p) => p.amountMinor > 0n)
+        .map((pay) => ({
+          id: `p-${pay.id}`,
+          who: 'You',
+          text: `paid ${formatMoney(pay.amountMinor, v.invoice.currency)} for ${v.invoice.number}`,
+          at: `${pay.receivedOn}T12:00:00+05:30`,
+        })),
     ),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -309,8 +313,7 @@ export async function examplePayment(
   if (!c || !inv) return { ok: false, error: 'This invoice isn’t yours.' };
   const { state } = invoiceView(inv, c);
   if (state.dueMinor <= 0n) return { ok: false, error: 'This invoice is already paid.' };
-  inv.payments.push({
-    id: newId('pay'),
+  addExamplePayment(inv, {
     amountMinor: state.dueMinor,
     receivedOn: istDate(new Date()),
     method,

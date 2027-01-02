@@ -758,7 +758,13 @@ describe('who sees what', () => {
     const list = await as(contact, (tx) => portalInvoiceList(tx));
     expect(list.find((i) => i.id === id)).toMatchObject({
       payments: [{ amountMinor: 1_000_000n, tdsMinor: 100_000n, receipt: {} }],
-      creditNotes: [{ totalMinor: 1_180_000n, reason: 'Scope reduced' }],
+      creditNotes: [
+        {
+          totalMinor: 1_180_000n,
+          reason: 'Scope reduced',
+          items: [{ taxableMinor: 1_000_000n }],
+        },
+      ],
       claim: null,
     });
     expect((await as(contact, (tx) => portalWorkspace(tx, ws)))?.upiId).toBe('onestop@okbank');

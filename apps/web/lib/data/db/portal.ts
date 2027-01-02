@@ -25,7 +25,7 @@ import { asMember, type WorkspaceCtx } from '../../server/workspace';
 import type { NeedsYou, Outcome, PortalProjectView } from '../portal';
 import type { Client, GateDecision, Invoice, Message, PaymentMethod } from '../types';
 import { invoiceState, relativeTime } from '../views';
-import { settingsFromDb } from './map';
+import { creditNoteFromDb, settingsFromDb } from './map';
 import { myName } from './work';
 
 /** In-app notifications now; emails into the outbox, nudged to go out straight away. */
@@ -207,7 +207,21 @@ function invoiceOf(i: PortalInvoiceFull): Invoice {
       receivedOn: p.receivedOn,
       method: p.method as PaymentMethod,
       reference: null,
+      tdsMinor: p.tdsMinor,
+      receipt: p.receipt ? { number: p.receipt.number, issuedOn: p.receipt.issueOn } : null,
     })),
+    creditNotes: i.creditNotes.map(creditNoteFromDb),
+    claim: i.claim
+      ? {
+          // The client's page says what they sent and when; the rest is for the agency.
+          id: '',
+          amountMinor: i.claim.amountMinor,
+          paidOn: i.claim.paidOn,
+          method: 'other',
+          reference: null,
+          madeAt: i.claim.createdAt,
+        }
+      : null,
     reminders: false,
     remindersSent: [],
     payToken: '',
@@ -262,7 +276,7 @@ export async function portalHomeFor(pc: PortalCtx, slug: string, now = new Date(
         href: `${base}/projects/${v.id}`,
       });
   for (const v of invoices) {
-    if (v.state.dueMinor <= 0n) continue;
+    if (v.state.dueMinor <= 0n || v.invoice.claim) continue;
     needs.push({
       id: `pay-${v.invoice.id}`,
       kind: 'pay',
@@ -294,12 +308,14 @@ export async function portalHomeFor(pc: PortalCtx, slug: string, now = new Date(
         })),
     ),
     ...invoices.flatMap((v) =>
-      v.invoice.payments.map((pay) => ({
-        id: `p-${pay.id}`,
-        who: 'You',
-        text: `paid ${formatMoney(pay.amountMinor, v.invoice.currency)} for ${v.invoice.number}`,
-        at: `${pay.receivedOn}T12:00:00+05:30`,
-      })),
+      v.invoice.payments
+        .filter((p) => p.amountMinor > 0n)
+        .map((pay) => ({
+          id: `p-${pay.id}`,
+          who: 'You',
+          text: `paid ${formatMoney(pay.amountMinor, v.invoice.currency)} for ${v.invoice.number}`,
+          at: `${pay.receivedOn}T12:00:00+05:30`,
+        })),
     ),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))

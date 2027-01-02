@@ -4,10 +4,13 @@
 import {
   billingInvoiceLines,
   DEFAULT_SCHEDULE,
+  formatCreditNoteNumber,
+  formatReceiptNumber,
   scheduleTerms,
   SEVEN_PHASES,
   standardProposal,
   splitQuote,
+  tdsRate,
   type PaymentSchedule,
 } from '@agency-os/core';
 import type { KnowledgeFolder, KnowledgeItem } from './knowledge-types';
@@ -381,6 +384,11 @@ function seed(): ExampleStore {
     taxRateBp: 1800,
   });
 
+  const receipt = (on: number, n: number) => ({
+    number: formatReceiptNumber(date(on), n),
+    issuedOn: date(on),
+  });
+
   const invoices: Invoice[] = [
     {
       id: 'inv-14',
@@ -443,8 +451,24 @@ function seed(): ExampleStore {
       ],
       exchangeRate: '84.20',
       payments: [
-        { id: 'p1', amountMinor: 80_000n, receivedOn: date(-2), method: 'wise', reference: null },
+        {
+          id: 'p1',
+          amountMinor: 80_000n,
+          receivedOn: date(-2),
+          method: 'wise',
+          reference: null,
+          receipt: receipt(-2, 5),
+        },
       ],
+      // The client says the rest is on its way: someone checks the account and answers.
+      claim: {
+        id: 'claim-16',
+        amountMinor: 120_000n,
+        paidOn: date(-1),
+        method: 'wise',
+        reference: 'Wise 88410',
+        madeAt: iso(-1, 16),
+      },
       reminders: true,
       remindersSent: [],
       payToken: 'example-pay-16-K7d2Qx',
@@ -469,6 +493,7 @@ function seed(): ExampleStore {
           receivedOn: date(-20),
           method: 'upi',
           reference: 'UPI 6021',
+          receipt: receipt(-20, 4),
         },
       ],
       reminders: true,
@@ -574,6 +599,7 @@ function seed(): ExampleStore {
       ifsc: 'ABCD0123456',
       swift: null,
     },
+    upiId: 'onestop@examplebank',
     invoiceFooter: 'Thank you for your business.',
     brandColour: null,
     logo: null,
@@ -782,12 +808,99 @@ function seed(): ExampleStore {
         receivedOn: date(-36),
         method: 'bank_transfer',
         reference: null,
+        receipt: receipt(-36, 3),
       },
     ],
     reminders: true,
     remindersSent: [],
     payToken: 'example-pay-12-K7d2Qx',
     createdAt: iso(-38),
+  });
+  // Paid less 10% TDS: the money and the tax close it together, and the certificate is due.
+  invoices.push({
+    id: 'inv-11',
+    number: 'OSS/26-27/011',
+    clientId: 'saffron',
+    projectId: null,
+    quoteId: null,
+    billingItemId: null,
+    currency: 'INR',
+    issuedOn: date(-52),
+    dueOn: date(-45),
+    lines: [web('Brand guidelines', 40_000)],
+    exchangeRate: null,
+    payments: [
+      {
+        id: 'p4',
+        amountMinor: rupees(43_200),
+        receivedOn: date(-44),
+        method: 'bank_transfer',
+        reference: 'NEFT 20417',
+        tdsMinor: rupees(4_000),
+        tdsSection: tdsRate('professional').section,
+        receipt: receipt(-44, 2),
+        certificate: { id: 'tds-11', receivedOn: null },
+      },
+    ],
+    reminders: true,
+    remindersSent: [],
+    payToken: 'example-pay-11-K7d2Qx',
+    createdAt: iso(-52),
+  });
+  // A credit note took one line off before it was paid.
+  invoices.push({
+    id: 'inv-10',
+    number: 'OSS/26-27/010',
+    clientId: 'mitra',
+    projectId: null,
+    quoteId: null,
+    billingItemId: null,
+    currency: 'INR',
+    issuedOn: date(-65),
+    dueOn: date(-58),
+    lines: [web('Landing page', 20_000), web('Stock photos', 5_000)],
+    exchangeRate: null,
+    payments: [
+      {
+        id: 'p5',
+        amountMinor: rupees(23_600),
+        receivedOn: date(-57),
+        method: 'upi',
+        reference: 'UPI 3308',
+        receipt: receipt(-57, 1),
+      },
+    ],
+    creditNotes: [
+      {
+        id: 'cn-1',
+        number: formatCreditNoteNumber(date(-60), 1),
+        issuedOn: date(-60),
+        reason: 'The clinic sent its own photos.',
+        lines: [
+          {
+            position: 1,
+            description: 'Stock photos',
+            sac: '998314',
+            taxRateBp: 1800,
+            taxableMinor: rupees(5_000),
+            cgstMinor: rupees(450),
+            sgstMinor: rupees(450),
+            igstMinor: 0n,
+            amountMinor: rupees(5_900),
+          },
+        ],
+        subtotalMinor: rupees(5_000),
+        cgstMinor: rupees(450),
+        sgstMinor: rupees(450),
+        igstMinor: 0n,
+        roundOffMinor: 0n,
+        totalMinor: rupees(5_900),
+      },
+    ],
+    reminders: true,
+    remindersSent: [],
+    payToken: 'example-pay-10-K7d2Qx',
+    createdAt: iso(-65),
   });
 
   const notifications: Notification[] = [

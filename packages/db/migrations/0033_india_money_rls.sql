@@ -490,7 +490,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
         ORDER BY p.received_on, p.created_at), '[]'::jsonb)
       FROM payments p LEFT JOIN receipts r ON r.payment_id = p.id WHERE p.invoice_id = i.id),
     'creditNotes', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'number', n.number,
-        'issueOn', n.issue_on, 'reason', n.reason, 'totalMinor', n.total_minor::text)
+        'issueOn', n.issue_on, 'reason', n.reason, 'subtotalMinor', n.subtotal_minor::text,
+        'cgstMinor', n.cgst_minor::text, 'sgstMinor', n.sgst_minor::text,
+        'igstMinor', n.igst_minor::text, 'roundOffMinor', n.round_off_minor::text,
+        'totalMinor', n.total_minor::text,
+        'items', (SELECT coalesce(jsonb_agg(jsonb_build_object('position', x.position,
+            'description', x.description, 'sacCode', x.sac_code, 'taxRateBp', x.tax_rate_bp,
+            'taxableMinor', x.taxable_minor::text, 'cgstMinor', x.cgst_minor::text,
+            'sgstMinor', x.sgst_minor::text, 'igstMinor', x.igst_minor::text,
+            'amountMinor', x.amount_minor::text) ORDER BY x.position), '[]'::jsonb)
+          FROM credit_note_items x WHERE x.credit_note_id = n.id))
         ORDER BY n.issue_on, n.number), '[]'::jsonb)
       FROM credit_notes n WHERE n.invoice_id = i.id),
     'claim', (SELECT jsonb_build_object('amountMinor', c.amount_minor::text, 'paidOn', c.paid_on,

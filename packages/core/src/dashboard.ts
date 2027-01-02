@@ -49,7 +49,8 @@ export function moneySummary(
       continue;
     }
     for (const p of inv.payments) {
-      if (p.receivedOn.slice(0, 7) !== month) continue;
+      // Tax the client deducted is recorded beside a payment, sometimes alone; it isn't money in.
+      if (p.receivedOn.slice(0, 7) !== month || p.amountMinor <= 0n) continue;
       out.received.minor += toBase(p.amountMinor, inv, base)!;
       out.received.count++;
     }

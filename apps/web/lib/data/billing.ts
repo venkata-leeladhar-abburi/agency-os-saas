@@ -255,7 +255,7 @@ export async function projectBilling(
   const invoices = items.flatMap((item) => {
     const live = liveInvoice(item);
     return live?.invoice.number
-      ? [{ totalMinor: live.total, paidMinor: live.state.paidMinor }]
+      ? [{ totalMinor: live.total, paidMinor: live.state.paidMinor + live.state.tdsMinor }]
       : [];
   });
   return summary(

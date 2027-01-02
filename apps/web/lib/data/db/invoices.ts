@@ -30,7 +30,7 @@ import {
   queueInvoiceSent,
   type Tx,
 } from '@agency-os/db';
-import { formatDate, formatMoney, type LimitedResource } from '@agency-os/core';
+import { formatDate, formatMoney, settledLabel, type LimitedResource } from '@agency-os/core';
 import type { InvoiceInput, PaymentInput, SettingsInput } from '../../forms';
 import { emailsQueued } from '../../server/jobs';
 import { asMember, linkSecret, type WorkspaceCtx } from '../../server/workspace';
@@ -61,7 +61,13 @@ export async function invoiceRows(ctx: WorkspaceCtx, now = new Date()): Promise<
       statusText:
         r.status === 'cancelled'
           ? 'Cancelled'
-          : statusText(r.status, r.dueOn, r.dueMinor, r.currency, now),
+          : r.status === 'paid'
+            ? settledLabel({
+                receivedMinor: r.amountPaidMinor,
+                tdsMinor: r.tdsMinor,
+                creditedMinor: r.creditedMinor,
+              })
+            : statusText(r.status, r.dueOn, r.dueMinor, r.currency, now),
       paidThisMonth: paidIds.has(r.id),
     };
   });
@@ -75,7 +81,6 @@ function statusText(
   now: Date,
 ): string {
   if (status === 'draft') return 'Draft';
-  if (status === 'paid') return 'Paid';
   if (status === 'overdue') {
     const days = Math.round(
       (Date.parse(localDate(now, 'Asia/Kolkata')) - Date.parse(dueOn)) / 86_400_000,
@@ -112,6 +117,7 @@ export async function invoiceDetail(ctx: WorkspaceCtx, id: string, now = new Dat
       found.reminders,
       found.payToken,
       part?.id,
+      found.settled,
     );
     return {
       invoice,
@@ -149,6 +155,7 @@ export async function invoiceDetails(ctx: WorkspaceCtx, ids: string[], now = new
         f.reminders,
         f.payToken,
         parts.get(f.invoice.id)?.id,
+        f.settled,
       );
       return [
         { invoice, client, totals, state: invoiceState(invoice, totals.total.amountMinor, now) },
@@ -242,6 +249,8 @@ export async function recordPaymentFor(ctx: WorkspaceCtx, id: string, input: Pay
         receivedOn: input.receivedOn,
         method: input.method,
         reference: input.reference,
+        tdsMinor: input.tdsMinor,
+        tdsSection: input.tdsSection,
       },
       ctx.session.userId,
     ),
@@ -293,6 +302,7 @@ export async function saveSettingsFor(ctx: WorkspaceCtx, input: SettingsInput) {
         services: input.services,
         address: input.address,
         bank: input.bank,
+        upiId: input.upiId,
         invoiceFooter: input.invoiceFooter,
       },
       ctx.session.userId,

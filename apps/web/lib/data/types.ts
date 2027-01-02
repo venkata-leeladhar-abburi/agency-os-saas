@@ -1,3 +1,4 @@
+import type { Claim, CreditNote, PaymentExtras } from './money-types';
 import type {
   BillingLine,
   BillingState,
@@ -163,7 +164,7 @@ export type Payment = {
   receivedOn: string;
   method: PaymentMethod;
   reference: string | null;
-};
+} & PaymentExtras;
 
 export type Invoice = {
   id: string;
@@ -181,6 +182,10 @@ export type Invoice = {
   /** INR per unit of the invoice currency, for invoices outside India. */
   exchangeRate: string | null;
   payments: Payment[];
+  /** Credit notes issued for it, oldest first. */
+  creditNotes?: CreditNote[];
+  /** The client says they’ve paid and nobody has answered yet. */
+  claim?: Claim | null;
   /** Email reminders before and after the due date; on by default. */
   reminders: boolean;
   /** Reminders that went out, by their scheduled date. */
@@ -215,6 +220,8 @@ export type WorkspaceSettings = {
     ifsc: string | null;
     swift: string | null;
   };
+  /** name@bank: puts a UPI QR code with the amount due on rupee invoices. */
+  upiId: string | null;
   invoiceFooter: string;
   /** Hex colour for the portal and PDFs; used only when white text on it reaches 4.5:1. */
   brandColour: string | null;
@@ -281,6 +288,7 @@ export type NotificationCategory =
   | 'gate_decided'
   | 'task_mentioned'
   | 'payment_received'
+  | 'payment_claimed'
   | 'message';
 
 export const NOTIFICATION_CATEGORIES: {
@@ -296,6 +304,7 @@ export const NOTIFICATION_CATEGORIES: {
   { id: 'gate_decided', name: 'Client approved or asked for changes', inApp: true, email: true },
   { id: 'task_mentioned', name: 'Mentioned in a task', inApp: true, email: false },
   { id: 'payment_received', name: 'Payment received', inApp: true, email: true },
+  { id: 'payment_claimed', name: 'A client says they’ve paid', inApp: true, email: true },
   { id: 'message', name: 'New message from a client', inApp: true, email: true },
 ];
 
