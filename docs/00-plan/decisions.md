@@ -568,3 +568,15 @@ Add new decisions below this line, numbered D-018 onward. Record gate approvals 
 - **Invoice from a quote without a project:** the lines are filled in and stay editable, because there is no plan to match. With a discount, each line is one amount after the discount.
 - **Known limit:** GST is worked out again when a part is billed. If the client's place of supply or the export undertaking (LUT) changed since the project started, the invoice can differ from the planned amount; the invoice is the right one.
 - **Known limit:** an admin can make a draft from a part but not delete drafts (existing roles), so an owner or finance frees it.
+
+### D-082 Several milestones at once, merged one at a time
+**Status:** Accepted, reversible · **Date:** 31 Dec 2026
+- **Context:** D-077 builds milestones one at a time. The founder asked to continue quickly with several agents.
+- **Decision:** the rest of wave 1 is built side by side, a branch and an agent each, and merged in milestone order with a pull request each. Nothing from wave 2 starts before gate G3.
+- **Consequences:** migrations are renumbered as branches merge, and the automations of M19 to M21 are joined to M18 after merging (`parallel-build.md`).
+
+### D-083 The database keeps its own rules, and only an owner makes an owner
+**Status:** Accepted, reversible · **Date:** 2 Jan 2027
+- **Decision:** one trigger checks that every record points only at records of its own workspace. An invoice becomes paid through its payments, a proposal signed through its signature, and the plan follows the subscription. Every table and function grant is listed in migration 0033, and new ones start with none. Late subscription events don't replace a newer subscription.
+- **Roles:** only an owner can make, change or remove an owner. Admins manage everyone else. People join by invitation only. The founder can change this.
+- **Consequences:** a new table without its trigger or grants fails `record-guards.test.ts`. The test database has the default grants of a hosted project.

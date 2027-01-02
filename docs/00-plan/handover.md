@@ -2,7 +2,7 @@
 
 Read this first. It says what Agency OS is, what is built, what isn't, what to build next and how to carry on. It is written so that **any Claude account, on any computer, can continue** with no memory of earlier chats. The repository is the only shared memory: if it isn't written here or in a file this page links to, the next session won't know it.
 
-**Last updated:** 31 Dec 2026 · **Now building:** nothing; M17 is merged, M18 Automations is next · **Next gate:** G3 (beta ready)
+**Last updated:** 2 Jan 2027 · **Now building:** stopped part way through M16 and M18 to M21; read `parallel-build.md` next · **Next gate:** G3 (beta ready)
 
 ## The product in five lines
 
@@ -77,11 +77,11 @@ Details for each are in `build-specs.md`.
 | Order | Milestone | Status |
 | --- | --- | --- |
 | 1 | **M17** Carry everything forward | **Built**, merged (pull request 39) |
-| 2 | M18 Automations | Not started |
-| 3 | M19 Retainers and recurring invoices | Not started |
-| 4 | M20 India money: TDS, receipts, credit notes, GST export, UPI QR | Not started |
-| 5 | M21 Files, questionnaires, client to-dos | Not started; needs Storage |
-| 6 | M16 Hardening and public pages, then **gate G3**: the beta opens | Partly done |
+| 2 | M18 Automations | Started, `feat/m18-automations`: database and jobs built, no screens |
+| 3 | M19 Retainers and recurring invoices | Started, `feat/m19-retainers`: screens built, not reviewed or browser tested |
+| 4 | M20 India money: TDS, receipts, credit notes, GST export, UPI QR | Started, `feat/m20-india-money`: database built, no screens |
+| 5 | M21 Files, questionnaires, client to-dos | Started, `feat/m21-files-questionnaires`: rules and database, no screens; files need Storage |
+| 6 | M16 Hardening and public pages, then **gate G3**: the beta opens | Partly done; public pages, consent, analytics and error reports on `feat/m16-public-pages`, not reviewed |
 | 7 to 15 | M22 Requests and changes · M23 Meetings · M24 Time, costs, profit · M25 Tasks that run themselves · M26 Documents · M27 Renewals and care plans · M28 Feedback on the work · M29 Handoff · M30 People | Not started |
 | 16 to 21 | M31 AI drafts · M32 AI connector and API · M33 WhatsApp · M34 Leads from everywhere · M35 On the phone, own domain · M36 The next client, then **gate G4**: launch | Not started |
 | After launch | Marketplace, team chat, Gantt and whiteboard, native apps, e-invoicing, accounting sync, public knowledge site | Later |
@@ -100,17 +100,20 @@ Details for each are in `build-specs.md`.
 
 Update this at the end of every session.
 
-- **31 Dec 2026:** the founder told us to start building after planning. The plan (pull request 37), M17 (39) and the dependency fixes (38) are merged into `main`. M17 has tests in both modes and a browser run on phone and desktop. The founder asked to stop after M17's pull request: **ask before starting M18.**
+- **2 Jan 2027: stopped again at the founder's request.** The isolation fixes are merged (pull request 42, D-083). Five agents took M16 and M18 to M21 further; every branch is pushed, types pass, none is reviewed or merged. **`parallel-build.md` has the state of each, what is left and how to merge.**
+- **1 Jan 2027: stopped at the founder's request, part way through.** They had asked for the next milestones quickly with several agents, which also answers "ask before starting M18". M16, M18, M19 and M20 are on their own pushed branches; M21 and the readiness check hadn't produced anything yet. **`parallel-build.md` says how far each got, what to do first and the merge order.** `main` is unchanged since M17.
+- **31 Dec 2026:** the founder told us to start building after planning. The plan (pull request 37), M17 (39) and the dependency fixes (38) are merged into `main`. M17 has tests in both modes and a browser run on phone and desktop.
 - **The hosted database is not reachable (31 Dec 2026).** The Supabase project's address no longer exists, so it is paused or deleted, and the live site's `/api/health` answers 503. The founder needs to open Supabase and restore it, or create a new project and update the keys.
-- **Then, before M17 works there:** apply migrations 0030 and 0031 (the "Migrate database" workflow).
-- **Found on the way, not fixed:** text copied out of our PDFs loses letters in "ff", "fi" and "fl".
+- **Then, before M17 works there:** apply migrations 0030 to 0033 (the "Migrate database" workflow).
+- **Fixed on `feat/m16-public-pages`, not merged:** text copied out of our PDFs loses letters in "ff", "fi" and "fl".
 
 ## Things that will catch you out
 
 - **Two modes.** Every screen reads either the example store (`apps/web/lib/data/example-store.ts`) or the database (`apps/web/lib/data/db/`). A feature isn't done until both work.
 - **What was signed is hashed.** `snapshot()` in `packages/db/src/sales-docs.ts` is what the client signs. Adding a key to it breaks proposals already sent, so add new keys only when they have a value.
 - **The database guards its own rules.** Issued invoices, payments, signed proposals and sign-off order are protected by triggers in the hand-written `*_rls.sql` migrations. A new column on those tables needs adding to its guard.
-- **Migrations come in pairs:** the tables (made by Drizzle, `pnpm --filter @agency-os/db generate`), then access rules by hand. The dev database has 0000 to 0029; 0030 and 0031 (M17) still need applying.
+- **Migrations come in pairs:** the tables (made by Drizzle, `pnpm --filter @agency-os/db generate`), then access rules by hand. The dev database has 0000 to 0029; 0030 to 0033 still need applying.
+- **New table or function?** It needs a `workspace_refs` trigger for its references and its own grants (migration 0033); `record-guards.test.ts` says what is missing.
 - **New permission or table?** Also add it to the data export, search, audit log, example data and the cross-tenant tests.
 - **Sales documents are always 18% GST in the forms** (`checkLines` in `apps/web/lib/forms.ts`), though the tables hold any rate.
 - **CI stops at the dependency audit first.** When a new advisory is published, every pull request goes red before a single test runs. Fix it on its own branch.

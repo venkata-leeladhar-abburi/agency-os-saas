@@ -39,12 +39,16 @@ Updated by Claude at the end of every working session. The founder can read this
 | M15 | Dashboard and Today | Built | | On the database (D-057). |
 | M16 | Hardening | In progress | | Security part 1 and speed done. Left: public home, pricing and legal pages, Sentry, PostHog, signed-in browser run, security scan, two weeks of real use (`build-specs.md`). |
 | M17 | Carry everything forward | Built | [#39](https://github.com/venkata-leeladhar-abburi/agency-os-saas/pull/39) | Payment schedules, projects from a quote or signed proposal, billing plans, an invoice per part (D-079, D-081). Waits: migrations 0030 and 0031 on the dev database. |
-| M18 to M21 | Wave 1: Connected | Planned | | Added 31 Dec 2026 (D-077). |
+| M18 to M21 | Wave 1: Connected | In progress | | Added 31 Dec 2026 (D-077). All four started, none merged; see `parallel-build.md`. |
 | M22 to M36 | Waves 2 and 3 | Planned | | After G3; both before G4 (question 25). |
 
 ## Session log
 
 Newest first. One short entry per session: what was done, what is next, blockers.
+
+- **2 Jan 2027 (isolation fixes merged, five agents, stopped again):** Merged pull request 42: record guards, explicit grants, ordered subscription events, and only an owner makes an owner (D-083), with all CI checks green. Five agents took M16 and M18 to M21 further until the founder asked to stop and remember. Pushed, not merged: M16 (public pages, consent, analytics, error reports, browser tests), M18 (runner, retries, jobs), M19 (all screens), M20 (database functions, data layer part way), M21 (rules, database). Checks on the branches: types pass on all five; core tests pass except one on M20; the database tests have 6 expected failures on M18 to M21 until `main` is merged in, and one more on M21. Not reviewed, built or checked in a browser. Next: `parallel-build.md`, starting with M16. Blockers: the hosted database, the keys, the accountant, the lawyer.
+
+- **1 Jan 2027 (several agents at once, stopped part way):** The founder asked for the next milestones quickly with several agents, then to stop and remember the work. Started and pushed, not merged: M18 (catalogue, tables, handlers), M19 (rules and database, tested), M20 (rules, tables and guards) and M16 (three fixes, first home and pricing pages). M21 and the production-readiness check have nothing to keep yet. Checks: core and database tests pass on M18, M19 and M20; types pass only on M16, where 272 web tests pass and one fails, as it does on `main` between midnight and 05:30 in India. Not reviewed, built or checked in a browser by the coordinator. Next: `parallel-build.md`, starting with the isolation review. Blockers: the hosted database, the accountant (TDS), the lawyer (legal pages).
 
 - **31 Dec 2026 (three fixes after M17):** At the founder's request: Next.js is updated to 16.4.5, which clears its seven moderate advisories (pull request 38, also merged into M17); on a phone the price table puts quantity and rate under the item, so the amount fits without a sideways scroll; a cancelled invoice's PDF says so and leaves out the bank details (pull request 39). Checks: `pnpm check`, build, Storybook and its 83 checks, 59 browser tests and the 5 of M17. Pull requests 38, 37 and 39 are merged. Found: the hosted Supabase project can't be reached (its address no longer exists), so the live site has no database. Next: the founder restores it, migrations 0030 and 0031 are applied, then M18 once the founder says so.
 
