@@ -4,7 +4,10 @@ import {
   describeDue,
   formatPercentBp,
   minorDigits,
+  nextRetainerPeriod,
   LEAD_SOURCE_LABELS,
+  RETAINER_EVERY_LABELS,
+  retainerStatus,
   ROLE_LABELS,
   toCsv,
   toDecimalString,
@@ -21,6 +24,9 @@ import {
   type KnowledgeFolder,
   type KnowledgeItem,
 } from './knowledge-types';
+import type { RetainerRecord } from './retainer-types';
+import { currentPrice, RETAINER_STATUS_LABELS, RETAINER_TIMING_LABELS } from './retainer-views';
+import { exampleRetainerRecords, retainerRecords } from './retainers';
 import { EXAMPLE_USER, store } from './shared';
 import {
   STAGES,
@@ -38,6 +44,7 @@ import {
   BILLING_STATE_LABELS,
   invoiceState,
   invoiceTotals,
+  istDate,
   quoteTotals,
   type InvoiceState,
 } from './views';
@@ -51,6 +58,7 @@ export const EXPORTS = {
   quotes: 'Quotes',
   invoices: 'Invoices',
   payments: 'Payments',
+  retainers: 'Retainers',
   members: 'Team',
   knowledge: 'Knowledge base',
 } as const;
@@ -66,6 +74,7 @@ export type ExportSource = {
   tasks: Task[];
   quotes: { quote: Quote; totals: InvoiceTotals }[];
   invoices: { invoice: Invoice; client: Client; totals: InvoiceTotals; state: InvoiceState }[];
+  retainers: RetainerRecord[];
   members: Member[];
   /** As the person exporting sees it: other people's private items stay out. */
   knowledge: { folders: KnowledgeFolder[]; items: KnowledgeItem[] };
@@ -85,6 +94,7 @@ function exampleSource(knowledge: ExportSource['knowledge']): ExportSource {
       const totals = invoiceTotals(invoice, client, s.settings);
       return { invoice, client, totals, state: invoiceState(invoice, totals.total.amountMinor) };
     }),
+    retainers: exampleRetainerRecords(),
     members: s.members,
     knowledge,
   };
@@ -95,7 +105,12 @@ async function sourceFor(slug?: string): Promise<ExportSource | null> {
   const ctx = await ctxFor(slug);
   if (!ctx) return exampleSource(await knowledgeForExport(slug));
   const src = await dbExport.exportSource(ctx);
-  return src ? { ...src, knowledge: await knowledgeForExport(slug) } : null;
+  if (!src) return null;
+  const [knowledge, retainers] = await Promise.all([
+    knowledgeForExport(slug),
+    retainerRecords(slug),
+  ]);
+  return { ...src, knowledge, retainers };
 }
 
 const amount = (minor: bigint, currency: string) => toDecimalString(minor, minorDigits(currency));
@@ -237,6 +252,28 @@ function csvOf(kind: ExportKind, src: ExportSource): string {
           })),
         ),
       );
+    case 'retainers': {
+      const today = istDate(new Date());
+      return toCsv(
+        src.retainers.map((r) => ({
+          Name: r.name,
+          Client: r.clientName,
+          Project: r.projectName ?? '',
+          Status: RETAINER_STATUS_LABELS[retainerStatus(r.terms, today)],
+          Currency: r.currency,
+          'Price before GST': amount(currentPrice(r, today).amountMinor, r.currency),
+          Billed: RETAINER_EVERY_LABELS[r.terms.every],
+          When: RETAINER_TIMING_LABELS[r.terms.timing],
+          'Billing day': r.terms.billingDay,
+          Start: r.terms.startsOn,
+          End: r.terms.endsOn ?? '',
+          'Next billing day': nextRetainerPeriod(r.terms, today)?.billOn ?? '',
+          'Periods invoiced': r.billed.filter((b) => b.invoice && b.invoice.status !== 'cancelled')
+            .length,
+          Example: r.example ? 'Yes' : '',
+        })),
+      );
+    }
     case 'members':
       return toCsv(
         src.members.map((m) => ({
@@ -308,6 +345,7 @@ export async function exportJson(slug?: string): Promise<string | null> {
           return copy;
         }),
       ),
+      retainers: plain(s.retainers),
       messages: plain(s.messages),
       members: plain(s.members),
       dailyUpdates: plain(s.dailyUpdates),
@@ -336,6 +374,7 @@ export async function exportCounts(slug?: string): Promise<Record<ExportKind, nu
     quotes: src.quotes.length,
     invoices: src.invoices.length,
     payments: src.invoices.reduce((n, i) => n + i.invoice.payments.length, 0),
+    retainers: src.retainers.length,
     members: src.members.length,
     knowledge: src.knowledge.items.length,
   };

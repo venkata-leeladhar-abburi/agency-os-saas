@@ -608,6 +608,8 @@ export type PortalRetainer = {
   name: string;
   currency: string;
   terms: RetainerTerms;
+  /** The workspace's date. */
+  today: string;
   /** The price in force, and later ones the agency chose to tell the client about. */
   prices: { fromOn: string; amountMinor: bigint }[];
 };
@@ -633,6 +635,7 @@ export async function portalRetainers(tx: Tx): Promise<PortalRetainer[]> {
       pausedOn: x.pausedOn as string | null,
       pauses: readPauses(x.pauses),
     },
+    today: x.today as string,
     prices: (x.prices as { fromOn: string; amountMinor: string }[]).map((p) => ({
       fromOn: p.fromOn,
       amountMinor: BigInt(p.amountMinor),

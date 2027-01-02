@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ArrowsClockwise,
   Books,
   CheckSquareOffset,
   FolderSimple,
@@ -28,6 +29,7 @@ const KIND: Record<SearchKind, { icon: Icon; group: string }> = {
   project: { icon: FolderSimple, group: 'Projects' },
   task: { icon: CheckSquareOffset, group: 'Tasks' },
   invoice: { icon: Receipt, group: 'Invoices' },
+  retainer: { icon: ArrowsClockwise, group: 'Retainers' },
   knowledge: { icon: Books, group: 'Knowledge base' },
 };
 
@@ -110,6 +112,12 @@ export function useWorkspacePalette(slug: string) {
           icon: Plus,
           label: 'New invoice',
           onSelect: () => go(ws('/invoices/new')),
+        },
+        {
+          id: 'new-retainer',
+          icon: Plus,
+          label: 'New retainer',
+          onSelect: () => go(ws('/retainers/new')),
         },
         { id: 'new-task', icon: Plus, label: 'New task', onSelect: () => go(ws('/tasks/new')) },
         {

@@ -7,12 +7,12 @@ import { billingRowsFor } from './billing';
 import { snapshot } from './snapshot';
 
 /**
- * The records the CSV files are made from (the knowledge base is added by the caller), or null
+ * The records the CSV files are made from (the caller adds retainers and the knowledge base), or null
  * when the member may not export.
  */
 export async function exportSource(
   ctx: WorkspaceCtx,
-): Promise<Omit<ExportSource, 'knowledge'> | null> {
+): Promise<Omit<ExportSource, 'knowledge' | 'retainers'> | null> {
   if (!(await asMember(ctx, (tx) => canExport(tx, ctx.workspaceId)))) return null;
   const s = await snapshot(ctx);
   const projects = s.projects.map((p) => p.project);

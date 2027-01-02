@@ -76,6 +76,11 @@ export async function removeExampleData(slug?: string): Promise<RemoveResult> {
     if (i.projectId) own.projects.add(i.projectId);
     if (i.quoteId) own.quotes.add(i.quoteId);
   }
+  for (const r of s.retainers) {
+    if (r.example) continue;
+    own.clients.add(r.clientId);
+    if (r.projectId) own.projects.add(r.projectId);
+  }
   for (const p of s.projects) if (!p.example) own.clients.add(p.clientId);
   for (const t of s.tasks) if (!t.example) own.projects.add(t.projectId);
   for (const m of s.messages) if (!m.example) own.projects.add(m.projectId);
@@ -119,6 +124,7 @@ export async function removeExampleData(slug?: string): Promise<RemoveResult> {
   });
   s.quotes = sweep(s.quotes, own.quotes, (q) => `the quote ${q.number}`);
   s.invoices = sweep(s.invoices, null, () => '');
+  s.retainers = sweep(s.retainers, null, () => '');
   s.tasks = sweep(s.tasks, null, () => '');
   s.proposals = sweep(s.proposals, null, () => '');
   s.notifications = sweep(s.notifications, null, () => '');

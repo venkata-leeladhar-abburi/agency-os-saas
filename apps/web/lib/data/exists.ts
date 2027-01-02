@@ -18,6 +18,7 @@ const ROUTES: [RegExp, RecordKind][] = [
   [/^\/projects\/([^/]+)$/, 'project'],
   [/^\/tasks\/([^/]+)$/, 'task'],
   [/^\/invoices\/([^/]+)$/, 'invoice'],
+  [/^\/retainers\/([^/]+)$/, 'retainer'],
   [/^\/sales\/quotes\/([^/]+)$/, 'quote'],
   [/^\/sales\/proposals\/([^/]+)$/, 'proposal'],
   [/^\/knowledge\/([^/]+)(?:\/edit)?$/, 'knowledge'],
@@ -67,6 +68,8 @@ function inExample(kind: RecordKind, id: string): boolean {
       return has(s.tasks);
     case 'invoice':
       return has(s.invoices);
+    case 'retainer':
+      return has(s.retainers);
     case 'quote':
       return has(s.quotes);
     case 'proposal':

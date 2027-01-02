@@ -1,4 +1,5 @@
 import {
+  ArrowsClockwise,
   Books,
   CheckSquareOffset,
   FolderSimple,
@@ -41,7 +42,15 @@ export function ownerNav(slug: string): SidebarGroup[] {
     },
     {
       label: 'Money',
-      items: [{ value: 'invoices', label: 'Invoices', icon: Receipt, href: ws('/invoices') }],
+      items: [
+        { value: 'invoices', label: 'Invoices', icon: Receipt, href: ws('/invoices') },
+        {
+          value: 'retainers',
+          label: 'Retainers',
+          icon: ArrowsClockwise,
+          href: ws('/retainers'),
+        },
+      ],
     },
     {
       label: 'Agency',
@@ -67,6 +76,7 @@ export const SECTION_LABELS: Record<string, string> = {
   projects: 'Projects',
   tasks: 'Tasks',
   invoices: 'Invoices',
+  retainers: 'Retainers',
   team: 'Team',
   knowledge: 'Knowledge base',
   settings: 'Settings',

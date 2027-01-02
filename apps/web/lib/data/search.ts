@@ -3,10 +3,12 @@ import { formatMoney, LEAD_SOURCE_LABELS } from '@agency-os/core';
 import { ctxFor } from './ctx';
 import { searchFor } from './db/search';
 import { KIND_LABELS } from './knowledge-types';
+import { currentPrice, retainerPriceText } from './retainer-views';
 import { EXAMPLE_USER, store } from './shared';
 import {
   invoiceState,
   invoiceTotals,
+  istDate,
   leadTitle,
   proposalStatus,
   PROPOSAL_STATUS_LABELS,
@@ -15,7 +17,7 @@ import {
 } from './views';
 
 export type SearchKind =
-  'lead' | 'client' | 'project' | 'invoice' | 'proposal' | 'task' | 'knowledge';
+  'lead' | 'client' | 'project' | 'invoice' | 'retainer' | 'proposal' | 'task' | 'knowledge';
 
 export type SearchItem = {
   id: string;
@@ -97,6 +99,18 @@ function exampleIndex(slug: string): SearchItem[] {
       meta: `Invoice · ${client.name} · ${state.statusText}`,
       href: ws(`/invoices/${inv.id}`),
       keywords: [client.name, formatMoney(totals.total.amountMinor, inv.currency)],
+    });
+  }
+  for (const r of s.retainers) {
+    const client = s.clients.find((c) => c.id === r.clientId)?.name ?? '';
+    const price = retainerPriceText(r, currentPrice(r, istDate(new Date())).amountMinor);
+    items.push({
+      id: `retainer-${r.id}`,
+      kind: 'retainer',
+      label: r.name,
+      meta: `Retainer · ${client} · ${price}`,
+      href: ws(`/retainers/${r.id}`),
+      keywords: [client],
     });
   }
   for (const p of s.proposals) {

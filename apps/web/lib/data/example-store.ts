@@ -10,7 +10,9 @@ import {
   splitQuote,
   type PaymentSchedule,
 } from '@agency-os/core';
+import { exampleRetainers } from './example-retainers';
 import type { KnowledgeFolder, KnowledgeItem } from './knowledge-types';
+import type { Retainer } from './retainer-types';
 import { proposalHash } from './sales';
 import { NOTIFICATION_CATEGORIES } from './types';
 import { quoteTotals } from './views';
@@ -42,6 +44,7 @@ export type ExampleStore = {
   invoices: Invoice[];
   /** Last invoice sequence used this financial year. */
   invoiceSequence: number;
+  retainers: Retainer[];
   tasks: Task[];
   quotes: Quote[];
   proposals: Proposal[];
@@ -1158,6 +1161,7 @@ function seed(): ExampleStore {
     billingItems,
     invoices,
     invoiceSequence: 16,
+    retainers: exampleRetainers(date, iso),
     tasks,
     quotes,
     proposals,
@@ -1184,6 +1188,7 @@ export const EXAMPLE_LISTS = [
   'projects',
   'billingItems',
   'invoices',
+  'retainers',
   'tasks',
   'quotes',
   'proposals',
