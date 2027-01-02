@@ -29,3 +29,4 @@ export * from './saved-views';
 export * from './exists';
 export * from './search';
 export * from './knowledge';
+export * from './automations';

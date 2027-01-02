@@ -1,7 +1,8 @@
 // The email outbox (jobs only, as the service role): emails are queued when an event is
 // delivered, then sent by the email job through Resend, with retries. Nothing here pretends an
 // email went out: a row is `sent` only once the provider has accepted it.
-import { and, asc, eq, lte, sql } from 'drizzle-orm';
+import { contactTime } from '@agency-os/core';
+import { and, asc, eq, inArray, lte, max, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type { Db, Tx } from './client';
 import { withService } from './client';
@@ -143,6 +144,34 @@ export function workspacesWithEmailDue(db: Db, now = new Date()): Promise<string
   );
 }
 
+/**
+ * Messages automations write to clients. They go out from 09:00 to 19:00 where the client is,
+ * and a contact gets one a day (an invoice reminder counts as that day's).
+ */
+export const AUTOMATIC_MESSAGES = ['proposal.nudge', 'proposal.last_reminder', 'gate.reminder'];
+
+/** When an automatic message may go: now, or later; the row then waits until that time. */
+async function heldUntil(tx: Tx, row: QueuedEmail, now: Date): Promise<Date | null> {
+  if (!AUTOMATIC_MESSAGES.includes(row.kind)) return null;
+  // One at a time per contact, so two runs can't both send the day's message.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`${row.workspaceId}:${row.toEmail}`}, 18))`,
+  );
+  const [last] = await tx
+    .select({ at: max(emailOutbox.sentAt) })
+    .from(emailOutbox)
+    .where(
+      and(
+        eq(emailOutbox.workspaceId, row.workspaceId),
+        eq(emailOutbox.toEmail, row.toEmail),
+        inArray(emailOutbox.kind, [...AUTOMATIC_MESSAGES, 'invoice.reminder']),
+      ),
+    );
+  const { timeZone } = row.payload as { timeZone?: string };
+  const at = contactTime(now, timeZone ?? 'Asia/Kolkata', last?.at ?? null);
+  return at > now ? at : null;
+}
+
 /** What happened to one email: accepted by the provider, nothing to send any more, or an error. */
 export type EmailOutcome =
   | { status: 'sent'; providerId: string | null }
@@ -177,6 +206,14 @@ export async function sendDueEmails(
         .limit(1)
         .for('update', { skipLocked: true });
       if (!row) return null;
+      const later = await heldUntil(tx, row, now);
+      if (later) {
+        await tx
+          .update(emailOutbox)
+          .set({ nextAttemptAt: later })
+          .where(eq(emailOutbox.id, row.id));
+        return 'held' as const;
+      }
       const outcome = await send(row, tx).catch((error: unknown): EmailOutcome => ({
         status: 'failed',
         error: error instanceof Error ? error.message : String(error),
@@ -224,7 +261,7 @@ export async function sendDueEmails(
       return failed ? ('failed' as const) : ('retrying' as const);
     });
     if (!done) break;
-    result[done]++;
+    if (done !== 'held') result[done]++;
   }
   return result;
 }

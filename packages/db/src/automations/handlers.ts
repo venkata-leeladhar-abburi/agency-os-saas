@@ -32,15 +32,7 @@ import {
   startPhase,
 } from '../projects';
 import { getProposal } from '../sales-docs';
-import {
-  billingItems,
-  gates,
-  invoices,
-  memberships,
-  phases,
-  profiles,
-  projects,
-} from '../schema';
+import { billingItems, gates, invoices, memberships, phases, profiles, projects } from '../schema';
 import type { WorkspaceSettings } from '../settings';
 import type { EventRow } from './events';
 
@@ -137,7 +129,7 @@ async function approverOf(tx: Tx, client: ProjectAndClient['client'], gate: Gate
   return { name: person?.name ?? 'the team', email: null };
 }
 
-async function activeOwners(tx: Tx, workspaceId: string) {
+export async function activeOwners(tx: Tx, workspaceId: string) {
   const rows = await tx
     .select({ userId: memberships.userId })
     .from(memberships)
@@ -256,10 +248,7 @@ async function billFacts(
 }
 
 async function draftInvoices(tx: Tx, facts: BillFacts, ctx: PerformContext): Promise<Performed> {
-  const dueOn = addDays(
-    localDate(ctx.now, ctx.settings.timeZone),
-    ctx.settings.paymentTermsDays,
-  );
+  const dueOn = addDays(localDate(ctx.now, ctx.settings.timeZone), ctx.settings.paymentTermsDays);
   const made: string[] = [];
   for (const part of facts.parts)
     made.push(
@@ -617,9 +606,7 @@ export const HANDLERS = {
           project: project.name,
           because: `${(await approverOf(tx, client, gate)).name} approved ${phase.name}`,
           notDue:
-            gate.status !== 'approved'
-              ? 'The approval was reopened.'
-              : phaseHeld(project, after),
+            gate.status !== 'approved' ? 'The approval was reopened.' : phaseHeld(project, after),
           phase: next?.name ?? null,
           started,
         },
@@ -660,4 +647,3 @@ export const HANDLERS = {
 export function handlerOf<K extends AutomationKey>(key: K): Handler<FactsOf<K>, unknown> {
   return HANDLERS[key] as unknown as Handler<FactsOf<K>, unknown>;
 }
-

@@ -98,6 +98,22 @@ $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION workspaces_with_events(timestamptz) FROM PUBLIC, anon, authenticated;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION workspaces_with_events(timestamptz) TO service_role;--> statement-breakpoint
 
+-- A run belongs to its event's workspace, and its project does too.
+CREATE OR REPLACE FUNCTION public.check_automation_run() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM events WHERE id = NEW.event_id AND workspace_id = NEW.workspace_id)
+    OR (NEW.project_id IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM projects WHERE id = NEW.project_id AND workspace_id = NEW.workspace_id)) THEN
+    RAISE EXCEPTION 'project_mismatch';
+  END IF;
+  RETURN NEW;
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION check_automation_run() FROM PUBLIC, anon, authenticated;--> statement-breakpoint
+CREATE TRIGGER automation_runs_check BEFORE INSERT OR UPDATE OF workspace_id, event_id, project_id ON automation_runs
+  FOR EACH ROW EXECUTE FUNCTION check_automation_run();--> statement-breakpoint
+
 -- ---- Who reads and writes ----
 ALTER TABLE events ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE events FORCE ROW LEVEL SECURITY;--> statement-breakpoint

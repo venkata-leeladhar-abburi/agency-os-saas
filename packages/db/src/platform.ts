@@ -368,6 +368,9 @@ async function moreTables(tx: Tx, workspaceId: string) {
     knowledge_folders: await all('knowledge_folders'),
     knowledge_items: await all('knowledge_items'),
     knowledge_item_clients: await all('knowledge_item_clients'),
+    events: await all('events'),
+    automation_settings: await all('automation_settings'),
+    automation_runs: await all('automation_runs'),
   };
 }
 

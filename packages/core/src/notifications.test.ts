@@ -10,7 +10,10 @@ import {
 describe('notification defaults', () => {
   it('lists every event from the defaults table, and the proposed kinds', () => {
     expect(NOTIFICATION_KEYS).toHaveLength(16);
-    expect(channelsFor('automation.update', { email: 'on' })).toEqual({ inApp: true, email: 'off' });
+    expect(channelsFor('automation.update', { email: 'on' })).toEqual({
+      inApp: true,
+      email: 'off',
+    });
     expect(channelsFor('proposal.question')).toEqual({ inApp: true, email: 'on' });
     expect(isNotificationKey('payment.received')).toBe(true);
     expect(isNotificationKey('toString')).toBe(false);

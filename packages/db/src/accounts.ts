@@ -136,6 +136,10 @@ export const ACCOUNT_ERRORS: Record<string, string> = {
   view_name_too_long: 'Keep view names under 60 characters.',
   too_many_views: 'You can keep up to 20 saved views here. Delete one to save another.',
   daily_update_empty: 'Add what you did, what’s next or what’s blocking you.',
+  step_not_found: 'This step isn’t waiting for you. Open Today again to see what is.',
+  step_decided: 'Someone has already decided this step.',
+  step_message_required: 'Write a message for the client.',
+  step_message_too_long: 'Keep the message under 2,000 characters.',
   portal_email_required: 'Add an email for this contact. The portal sign-in link goes to it.',
   portal_user_locked:
     'A portal login is linked when the contact signs in. It can’t be set by hand.',

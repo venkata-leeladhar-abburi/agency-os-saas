@@ -415,7 +415,8 @@ export const AUTOMATIONS = {
       approve: 'Send reminder',
       message: `“${f.gate}” is waiting for your approval. If something should change, you can say so there too.`,
     }),
-    did: (f) => `queued a reminder to ${f.approver} about “${f.gate}”. It had waited ${f.days} days`,
+    did: (f) =>
+      `queued a reminder to ${f.approver} about “${f.gate}”. It had waited ${f.days} days`,
   }),
 
   signoff_overdue: define<WaitingFacts>({
