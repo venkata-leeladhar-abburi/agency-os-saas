@@ -104,7 +104,7 @@ run('example data on the database', () => {
   });
 
   it('removes it in one go, leaving an empty workspace', async () => {
-    expect(await removeExamplesFor(owner)).toEqual({ removed: 15, kept: [] });
+    expect(await removeExamplesFor(owner)).toEqual({ removed: 16, kept: [] });
     expect((await knowledgeFor(owner, {})).items).toEqual([]);
     expect(await leadList(owner)).toEqual([]);
     expect(await clientList(owner)).toEqual([]);
