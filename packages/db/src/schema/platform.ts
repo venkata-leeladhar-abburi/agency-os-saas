@@ -45,6 +45,8 @@ export const subscriptions = pgTable(
     status: subscriptionStatusEnum('status').notNull(),
     provider: text('provider').notNull().default('razorpay'),
     providerSubscriptionId: text('provider_subscription_id').notNull(),
+    /** When the provider made the subscription, so a late event from an older one is recognised. */
+    providerCreatedAt: timestamp('provider_created_at', { withTimezone: true }),
     currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
