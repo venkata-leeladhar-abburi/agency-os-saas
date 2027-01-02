@@ -1,6 +1,4 @@
-'use client';
-
-import { Check, Flag } from '@phosphor-icons/react';
+import { Check, Flag } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '../lib/cn';
 
 export const DEFAULT_PHASES = [

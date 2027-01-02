@@ -1,6 +1,4 @@
-'use client';
-
-import { Check, Flag, Paperclip, WhatsappLogo } from '@phosphor-icons/react';
+import { Check, Flag, Paperclip, WhatsappLogo } from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
 import { Avatar } from '../components/avatar';
 import { Badge, type BadgeProps } from '../components/badge';
