@@ -1,9 +1,12 @@
 import { Logo, buttonVariants } from '@agency-os/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { AnalyticsLine } from '@/components/telemetry/analytics-choice';
+import { UsageAnalytics } from '@/components/telemetry/usage-analytics';
+import { LEGAL_PAGES } from '@/lib/marketing/legal';
 import { ThemeSwitch } from '../theme-switch';
 
-/** The public pages: home and pricing. */
+/** The public pages: home, pricing and the legal pages. */
 export default function MarketingLayout({ children }: { children: ReactNode }) {
   return (
     // data-client: body text is 16px on phones, as on the other pages people open from a link.
@@ -40,13 +43,31 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
         {children}
       </main>
       <footer className="border-t border-border">
-        <div className="mx-auto flex w-full max-w-content flex-wrap items-center justify-between gap-x-8 gap-y-4 px-4 py-8 sm:px-8">
-          <p className="text-body text-muted-foreground">
-            Agency OS is built by One Stop Solutions.
-          </p>
+        <div className="mx-auto flex w-full max-w-content flex-wrap items-start justify-between gap-x-8 gap-y-6 px-4 py-8 sm:px-8">
+          <div className="grid gap-2">
+            <nav aria-label="Footer">
+              <ul className="-mx-3 flex flex-wrap p-0">
+                {[{ href: '/pricing', title: 'Pricing' }, ...LEGAL_PAGES].map(({ href, title }) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      className="inline-flex min-h-control-xl items-center px-3 text-body text-foreground no-underline hover:underline"
+                    >
+                      {title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <p className="text-body text-muted-foreground">
+              Agency OS is built by One Stop Solutions.
+            </p>
+            <AnalyticsLine />
+          </div>
           <ThemeSwitch />
         </div>
       </footer>
+      <UsageAnalytics place="page" />
     </div>
   );
 }

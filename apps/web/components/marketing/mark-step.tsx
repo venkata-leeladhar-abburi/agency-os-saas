@@ -6,7 +6,7 @@ export function MarkStep({ step }: { step: 1 | 2 | 3 | 4 }) {
   const tone = (n: number) =>
     n > step ? 'fill-border-strong' : n === 4 ? 'fill-highlight' : 'fill-primary';
   return (
-    <svg viewBox="0 0 80 80" width={40} height={40} aria-hidden="true" className="shrink-0">
+    <svg viewBox="0 0 80 80" width={56} height={56} aria-hidden="true" className="shrink-0">
       <circle cx="18" cy="18" r="18" className={tone(1)} />
       <rect x="44" y="0" width="36" height="36" rx="4" className={tone(2)} />
       <rect x="0" y="44" width="36" height="36" rx="4" className={tone(3)} />

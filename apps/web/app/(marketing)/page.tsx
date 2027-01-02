@@ -2,9 +2,11 @@ import { formatMoney, limitOf } from '@agency-os/core';
 import {
   buttonVariants,
   Card,
+  cn,
   ExampleBadge,
   GateCard,
   InvoiceSummary,
+  Mark,
   PhaseStepper,
 } from '@agency-os/ui';
 import { SealCheck } from '@phosphor-icons/react/dist/ssr';
@@ -39,7 +41,7 @@ const BUILT: [name: string, what: string][] = [
   ],
   [
     'Projects',
-    'Seven phases or your own, a checklist in each, and client sign-offs that can’t be skipped.',
+    'Seven phases or a blank start, a checklist in each, and client sign-offs that can’t be skipped.',
   ],
   ['Tasks and team', 'Board, table and calendar, mentions, daily updates, and six roles.'],
   [
@@ -113,38 +115,61 @@ export default function HomePage() {
             <Step
               step={2}
               title="It becomes the project"
-              text="Start the project from the signed proposal. The client, budget, dates, scope and billing plan are already in it. When a phase needs a yes, your client gives it in their portal, and it’s on record."
+              text="Start the project from the signed proposal. The client, budget, dates, scope and billing plan are already in it. When a phase needs a yes, your client gives it in their own portal, with no password."
             >
-              <Card title={DEAL.project} description="From the signed proposal of 3 Nov" as="h4">
-                <PhaseStepper current={4} compact />
-              </Card>
-              <GateCard
-                phase="Design"
-                title="Homepage design"
-                status="approved"
-                approver={DEAL.signer}
-                when="20 Nov"
-              />
+              <Screen of="In your workspace">
+                <Card title={DEAL.project} description="From the signed proposal of 3 Nov" as="h4">
+                  <PhaseStepper current={3} compact />
+                </Card>
+              </Screen>
+              <Screen of="In your client’s portal">
+                <div
+                  role="img"
+                  aria-label={`${DEAL.signer} is asked to approve the homepage design, with the buttons Ask for changes and Approve.`}
+                >
+                  {/* A picture of the card: its buttons belong to the example, not to this page. */}
+                  <div inert>
+                    <GateCard
+                      view="client"
+                      phase="Design"
+                      title="Homepage design"
+                      description="After you approve, the team starts building the pages."
+                      approver={DEAL.signer}
+                    />
+                  </div>
+                </div>
+              </Screen>
             </Step>
             <Step
               step={3}
               title="The approval readies the invoice"
               text="Approving the designs makes that part of the payment schedule ready to bill. The lines, the GST and the client’s details are filled in. Check the due date and issue it."
             >
-              <InvoiceSummary
-                type="Tax invoice"
-                number="EXS/26-27/015"
-                status="due"
-                statusText="Due 27 Nov"
-                totals={partInvoice}
-              />
+              <Screen of="In your workspace">
+                <GateCard
+                  phase="Design"
+                  title="Homepage design"
+                  status="approved"
+                  approver={DEAL.signer}
+                  when="20 Nov"
+                />
+                <InvoiceSummary
+                  type="Tax invoice"
+                  number="EXS/26-27/015"
+                  status="due"
+                  statusText="Due 27 Nov"
+                  totals={partInvoice}
+                />
+              </Screen>
             </Step>
             <Step
               step={4}
-              title="The payment closes it"
+              title="The payment closes that part"
               text="Record the transfer against the invoice, in full or in part. The project shows what’s paid, what’s ready and what comes later, and the parts always add up to the quote, to the paisa."
             >
-              <BillingCard slug="example" billing={billing} primary={false} />
+              <Screen of="In your workspace">
+                <BillingCard slug="example" billing={billing} primary={false} />
+              </Screen>
             </Step>
           </ol>
         </div>
@@ -152,9 +177,9 @@ export default function HomePage() {
 
       <section
         aria-labelledby="gst"
-        className="mx-auto grid w-full max-w-content gap-x-16 gap-y-8 px-4 py-16 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:py-24"
+        className="mx-auto grid w-full max-w-content gap-x-16 gap-y-8 px-4 py-16 sm:px-8 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:py-24"
       >
-        <div className="grid content-start justify-items-start gap-3">
+        <div className="grid content-start justify-items-start gap-3 lg:order-last">
           <h2 id="gst" className="text-title-xl text-balance">
             The right GST, from where your client is
           </h2>
@@ -198,26 +223,34 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section
-        aria-labelledby="start"
-        className="mx-auto grid w-full max-w-content justify-items-start gap-5 px-4 py-16 sm:px-8 lg:py-24"
-      >
-        <h2 id="start" className="text-title-xl text-balance">
-          Start with one deal
-        </h2>
-        <p className="max-w-prose text-body-lg text-pretty text-muted-foreground">
-          Free includes {free('quotes_per_month')} quotes and {free('invoices_per_month')} invoices
-          a month, for one person. Plans for teams start at {planPrice(cheapestPaid.id)}.{' '}
-          <Link
-            href="/pricing"
-            className="font-medium text-link underline decoration-1 underline-offset-3"
-          >
-            See the plans
-          </Link>
-        </p>
-        <Link href="/sign-in" className={buttonVariants({ variant: 'primary', size: 'xl' })}>
-          Start free
-        </Link>
+      <section aria-labelledby="start" className="mx-auto w-full max-w-content sm:px-8 sm:py-16">
+        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-10 bg-primary px-4 py-12 text-primary-foreground sm:rounded-xl sm:p-12 lg:p-16">
+          <div className="grid max-w-prose justify-items-start gap-5">
+            <h2 id="start" className="text-display text-balance">
+              Start with one deal
+            </h2>
+            <p className="text-body-lg text-pretty">
+              Free includes {free('quotes_per_month')} quotes and {free('invoices_per_month')}{' '}
+              invoices a month, for one person. Plans for teams start at{' '}
+              {planPrice(cheapestPaid.id)}.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              <Link
+                href="/sign-in"
+                className={cn(buttonVariants({ size: 'xl' }), 'focus-visible:outline-current')}
+              >
+                Start free
+              </Link>
+              <Link
+                href="/pricing"
+                className="inline-flex min-h-control-xl items-center font-medium text-primary-foreground underline decoration-1 underline-offset-3 focus-visible:outline-current"
+              >
+                See the plans
+              </Link>
+            </div>
+          </div>
+          <Mark size={160} className="text-highlight max-md:hidden" />
+        </div>
       </section>
     </>
   );
@@ -237,17 +270,25 @@ function Step({
 }) {
   return (
     <li className="grid gap-x-16 gap-y-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div className="grid content-start gap-3">
+      <div className="grid content-start gap-3 lg:sticky lg:top-16 lg:self-start">
         <MarkStep step={step} />
         <h3 className="mt-1 text-title-lg text-balance">{title}</h3>
         <p className="max-w-lg text-body-lg text-pretty text-muted-foreground">{text}</p>
       </div>
-      <div className="grid min-w-0 content-start gap-3">
-        <div className="flex justify-end">
-          <ExampleBadge label="Example" />
-        </div>
-        {children}
-      </div>
+      <div className="grid min-w-0 content-start gap-6">{children}</div>
     </li>
+  );
+}
+
+/** A piece of the product, labelled with who sees it and as an example. */
+function Screen({ of, children }: { of: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-body-medium text-muted-foreground">{of}</p>
+        <ExampleBadge label="Example" />
+      </div>
+      {children}
+    </div>
   );
 }

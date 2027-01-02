@@ -3,7 +3,7 @@ import { buttonVariants } from '@agency-os/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { publicMetadata } from '@/lib/marketing/metadata';
-import { offeredPlans, PLAN_ROWS, type OfferedPlan } from '@/lib/marketing/plans';
+import { offeredPlans, PLAN_ROWS, shortRows, type OfferedPlan } from '@/lib/marketing/plans';
 
 export const metadata: Metadata = publicMetadata({
   path: '/pricing',
@@ -26,9 +26,14 @@ export default function PricingPage() {
           Every plan has the whole product. What changes is how many people, clients and documents
           it holds. Prices are in Indian rupees, for a month.
         </p>
-        <Link href="/sign-in" className={buttonVariants({ variant: 'primary', size: 'xl' })}>
-          Start free
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Link href="/sign-in" className={buttonVariants({ variant: 'primary', size: 'xl' })}>
+            Start free
+          </Link>
+          <p className="text-body text-muted-foreground">
+            Every workspace starts on Free. Paid plans can’t be bought yet.
+          </p>
+        </div>
       </div>
 
       {/* Wide screens compare the plans side by side. */}
@@ -76,13 +81,15 @@ export default function PricingPage() {
               </span>
             </p>
             <dl className="mt-3">
-              {PLAN_ROWS.map((row) => (
+              {shortRows(p).map((row) => (
                 <div
                   key={row.label}
                   className="flex justify-between gap-6 border-t border-border py-2.5 text-body-lg"
                 >
-                  <dt>{row.label}</dt>
-                  <dd className="text-right text-muted-foreground tabular-nums">{row.value(p)}</dd>
+                  <dt className="shrink-0">{row.label}</dt>
+                  <dd className="text-right text-pretty text-muted-foreground tabular-nums">
+                    {row.value}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -97,8 +104,8 @@ export default function PricingPage() {
         <dl className="mt-6 grid gap-x-16 gap-y-8 lg:grid-cols-3">
           {[
             [
-              'Can a paid plan be bought now?',
-              'Not yet. Paying for a plan is still being set up, so every new workspace starts on Free.',
+              'Does every plan have every feature?',
+              'Yes. Quotes, projects, invoices, the client portal and the knowledge base are in all of them. Paid plans also take “Powered by Agency OS” off your client portal.',
             ],
             [
               'What happens at a limit?',
