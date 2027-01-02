@@ -1,16 +1,19 @@
-// The Inngest functions: emails every few minutes (and straight after an action asks), and the
-// invoice reminders each morning in India. They run once INNGEST_EVENT_KEY and
+// The Inngest functions: emails and automations every few minutes (and straight after an action
+// asks), and the invoice reminders each morning in India. They run once INNGEST_EVENT_KEY and
 // INNGEST_SIGNING_KEY are set; the app serves them at /api/inngest.
 import type { Db } from '@agency-os/db';
 import { Inngest } from 'inngest';
 import type { JobEnv } from './render';
 import { resendSender } from './resend';
-import { runDigests, runEmails, runReminders, type DigestItemsFor } from './run';
+import { runAutomations, runDigests, runEmails, runReminders, type DigestItemsFor } from './run';
 
 export const inngest = new Inngest({ id: 'agency-os' });
 
 /** Sent after an action queues emails, so they go out without waiting for the schedule. */
 export const EMAIL_QUEUED = 'agency-os/email.queued';
+
+/** Sent after something an automation may act on, so the next step is ready at once. */
+export const AUTOMATIONS_DUE = 'agency-os/automations.due';
 
 export function jobFunctions(deps: {
   db: () => Db;
@@ -55,5 +58,19 @@ export function jobFunctions(deps: {
     },
   );
 
-  return [sendEmails, dailyReminders, dailyDigest];
+  const automations = inngest.createFunction(
+    {
+      id: 'automations',
+      triggers: [{ event: AUTOMATIONS_DUE }, { cron: '*/5 * * * *' }],
+      // One run at a time; each event is locked and recorded once in any case.
+      concurrency: { limit: 1 },
+    },
+    async ({ step }) => {
+      const ran = await step.run('run automations', () => runAutomations(deps.db()));
+      if (ran.done) await step.sendEvent('send them', { name: EMAIL_QUEUED, data: {} });
+      return ran;
+    },
+  );
+
+  return [sendEmails, dailyReminders, dailyDigest, automations];
 }

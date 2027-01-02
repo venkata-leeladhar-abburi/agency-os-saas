@@ -6,6 +6,7 @@ export {
   type EventRow,
   type NewEvent,
 } from './events';
+export { gateStillWaiting, proposalStillOpen } from './messages';
 export { automationModes, MAX_EVENT_ATTEMPTS, runEvents, type RunTotals } from './runner';
 export {
   approveStep,

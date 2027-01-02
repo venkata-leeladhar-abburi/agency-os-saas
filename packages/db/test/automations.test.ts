@@ -491,7 +491,7 @@ describe('who sees and decides a step', () => {
     ).rejects.toThrow();
     await expect(
       t.admin`update automation_runs set workspace_id = ${theirWs} where id = ${id}`,
-    ).rejects.toThrow(/project_mismatch/);
+    ).rejects.toThrow(/project_mismatch|workspace_fixed/);
     await expect(
       as(owner, (tx) => tx.execute(`select emit_event('${ws}', 'x', 'y', '${p.id}')`)),
     ).rejects.toThrow();

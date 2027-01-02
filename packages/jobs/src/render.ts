@@ -2,12 +2,15 @@
 // amounts from the invoice as it is now. Links go to the portal for clients, the app for members.
 import { checkBrandColour, formatDate, formatMoney, ROLE_LABELS } from '@agency-os/core';
 import {
+  gateStillWaiting,
   hashToken,
   invitationEmailFacts,
   inviteLinkToken,
   invoiceEmailFacts,
   localDate,
   payLinkToken,
+  proposalLinkToken,
+  proposalStillOpen,
   workspaceReplyTo,
   type QueuedEmail,
   type Tx,
@@ -77,6 +80,34 @@ export async function renderQueued(tx: Tx, row: QueuedEmail, env: JobEnv): Promi
           project: str(p.project, 'your project'),
           by: str(p.lead) || null,
           message: str(p.message) || null,
+        }),
+      );
+    case 'proposal.nudge':
+    case 'proposal.last_reminder': {
+      const id = str(p.proposalId);
+      const open = await proposalStillOpen(tx, id);
+      if (!open) return { skip: 'The proposal is no longer open.' };
+      // Without the secret there's no link: fail, so it's tried again once it's set.
+      if (!env.linkSecret) throw new Error('LINK_SIGNING_SECRET is not set');
+      const token = proposalLinkToken(env.linkSecret, id);
+      if (hashToken(token) !== open.publicTokenHash)
+        return { skip: 'The proposal’s link can’t be rebuilt with the current secret.' };
+      const message = { agency, url: `${env.appUrl}/proposal/${token}`, message: str(p.message) };
+      return done(
+        row.kind === 'proposal.nudge'
+          ? copy.proposalNudge(message)
+          : copy.proposalLastReminder({ ...message, expires: formatDate(str(p.expiresOn)) }),
+      );
+    }
+    case 'gate.reminder':
+      if (!(await gateStillWaiting(tx, str(p.gateId))))
+        return { skip: 'The sign-off is no longer waiting.' };
+      return done(
+        copy.gateReminder({
+          agency,
+          url: projectUrl(p.projectId),
+          gate: str(p.gate, 'the next step'),
+          message: str(p.message),
         }),
       );
     case 'gate.decided':

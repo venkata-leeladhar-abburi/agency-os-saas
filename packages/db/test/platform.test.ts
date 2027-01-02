@@ -1,4 +1,4 @@
-import { toCsv } from '@agency-os/core';
+import { NOTIFICATION_KEYS, toCsv } from '@agency-os/core';
 import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createWorkspace, inviteMember, acceptInvitation } from '../src/accounts';
@@ -180,7 +180,7 @@ describe('notifications', () => {
 
   it('lists settings with the member’s changes over the defaults', async () => {
     const settings = await as(member, (tx) => notificationSettings(tx, ws, member.userId));
-    expect(settings).toHaveLength(15);
+    expect(settings).toHaveLength(NOTIFICATION_KEYS.length);
     expect(settings.find((s) => s.kind === 'payment.received')).toMatchObject({
       inApp: false,
       email: 'digest',

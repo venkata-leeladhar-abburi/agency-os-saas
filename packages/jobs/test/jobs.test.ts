@@ -22,6 +22,8 @@ import {
   queueInvoiceSent,
   requestGateApproval,
   revokeInvitation,
+  setAutomationMode,
+  viewProposal,
   withService,
   withUser,
   type Session,
@@ -29,7 +31,7 @@ import {
 import { createTestDb, type TestDb } from '@agency-os/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resendSender } from '../src/resend';
-import { runEmails, runReminders, type Send } from '../src/run';
+import { runAutomations, runEmails, runReminders, type Send } from '../src/run';
 import type { Outgoing } from '../src/render';
 
 const run = describe.skipIf(!process.env.TEST_DATABASE_URL);
@@ -277,6 +279,63 @@ run('the email jobs', () => {
     expect(overdue.text).toContain('₹47,200.00 from Example Acme Labs was due on 2 Nov 2026');
     expect(overdue.html).toContain(`https://app.example/w/one-stop/invoices/${invoiceId}`);
   });
+});
+
+run('the automations job', () => {
+  it('nudges a client who read the proposal, once, in their day, and not after they answer', async () => {
+    const db = await createTestDb();
+    try {
+      const me: Session = {
+        userId: await db.createUser('asha@studio.in'),
+        email: 'asha@studio.in',
+      };
+      const asMe = <T>(fn: Parameters<typeof withUser<T>>[2]) => withUser(db.db, me, fn);
+      const studio = await asMe((tx) => createWorkspace(tx, { name: 'Example Studio' }));
+      await asMe((tx) => setAutomationMode(tx, studio, 'proposal_nudge', 'do', me.userId));
+      const sent: string[] = [];
+      for (const who of ['meera', 'kabir']) {
+        const leadId = await asMe((tx) =>
+          createLead(
+            tx,
+            studio,
+            { name: `Example ${who}`, email: `${who}@kite.example` },
+            me.userId,
+          ),
+        );
+        const id = await asMe((tx) => createProposal(tx, studio, { leadId }, me.userId));
+        const at = new Date('2030-01-01T05:00:00Z');
+        const { token } = await asMe((tx) =>
+          sendProposal(tx, id, me.userId, at, { secret: SECRET, email: `${who}@kite.example` }),
+        );
+        await viewProposal(db.db, token, {}, at);
+        sent.push(token);
+      }
+      // 4 Jan, 08:10 in India: three days on. Again at 08:40: nothing new.
+      expect(await runAutomations(db.db, new Date('2030-01-04T02:40:00Z'))).toMatchObject({
+        done: 2,
+        problems: 0,
+      });
+      expect(await runAutomations(db.db, new Date('2030-01-04T03:10:00Z'))).toMatchObject({
+        done: 0,
+      });
+      await declineProposal(db.db, sent[1]!, 'Another time', new Date('2030-01-04T03:15:00Z'));
+      await db.admin`delete from email_outbox where kind = 'proposal.decided'`;
+      outbox = [];
+      await runEmails(db.db, { send, env, now: new Date('2030-01-04T03:20:00Z') });
+      expect(outbox).toEqual([]);
+      expect(
+        await runEmails(db.db, { send, env, now: new Date('2030-01-04T03:31:00Z') }),
+      ).toMatchObject({ sent: 1, skipped: 1 });
+      expect(outbox[0]).toMatchObject({
+        to: 'meera@kite.example',
+        subject: 'Your proposal from Example Studio',
+        replyTo: 'asha@studio.in',
+      });
+      expect(outbox[0]!.html).toContain(`https://app.example/proposal/${sent[0]}`);
+    } finally {
+      await db.drop();
+    }
+  }, 60_000);
 });
 
 describe('Resend', () => {

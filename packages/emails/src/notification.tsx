@@ -167,6 +167,12 @@ type Base = {
   url: string;
 };
 
+/** The agency's own words as the body, a paragraph for each line break. */
+const clientMessage = (message: string) => {
+  const lines = [...new Set(message.split(/\n+/).map((l) => l.trim()))].filter(Boolean);
+  return { audience: 'client' as const, preview: (lines[0] ?? '').slice(0, 120), lines };
+};
+
 /** What each email says. Subjects follow the defaults table word for word. */
 export const notificationCopy = {
   gateRequested(
@@ -181,6 +187,40 @@ export const notificationCopy = {
         preview: `${by} asked you to approve ${p.gate}`,
         lines: [`${by} asked you to approve “${p.gate}” for ${p.project}.`],
         quote: p.message,
+        button: { label: 'Review and approve', url: p.url },
+      },
+    };
+  },
+
+  /** From an automation: the words the agency approved, with the client's proposal. */
+  proposalNudge(p: Base & { message: string }) {
+    return {
+      subject: `Your proposal from ${p.agency.name}`,
+      props: {
+        ...p,
+        ...clientMessage(p.message),
+        button: { label: 'Open the proposal', url: p.url },
+      },
+    };
+  },
+
+  proposalLastReminder(p: Base & { message: string; expires: string }) {
+    return {
+      subject: `Your proposal from ${p.agency.name} is open until ${p.expires}`,
+      props: {
+        ...p,
+        ...clientMessage(p.message),
+        button: { label: 'Open the proposal', url: p.url },
+      },
+    };
+  },
+
+  gateReminder(p: Base & { gate: string; message: string }) {
+    return {
+      subject: `Waiting for your approval: ${p.gate}`,
+      props: {
+        ...p,
+        ...clientMessage(p.message),
         button: { label: 'Review and approve', url: p.url },
       },
     };

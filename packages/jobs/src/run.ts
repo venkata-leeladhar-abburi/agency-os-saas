@@ -3,15 +3,19 @@
 import {
   activeWorkspaceIds,
   digestRecipients,
+  emitMorningEvents,
   notifyOverdue,
   queueEmails,
   queueRemindersDue,
+  runEvents,
   sendDueEmails,
   withService,
   workspacesWithEmailDue,
+  workspacesWithEvents,
   type Db,
   type DigestRecipient,
   type EmailOutcome,
+  type RunTotals,
 } from '@agency-os/db';
 import { renderQueued, type JobEnv, type Outgoing } from './render';
 
@@ -132,4 +136,28 @@ export async function runDigests(
     }
   }
   return { queued, failed };
+}
+
+/**
+ * The automations: what came due this morning, on each workspace's own clock, then every event
+ * that waits. One workspace going wrong never stops the others. See packages/db, automations.
+ */
+export async function runAutomations(db: Db, now = new Date()) {
+  const total: RunTotals = { events: 0, done: 0, waiting: 0, failed: 0 };
+  let problems = 0;
+  const each = async (ids: string[], work: (ws: string) => Promise<unknown>) => {
+    for (const ws of ids)
+      try {
+        await work(ws);
+      } catch (error) {
+        problems++;
+        console.error('Automations skipped for a workspace', { workspaceId: ws, error });
+      }
+  };
+  await each(await activeWorkspaceIds(db), (ws) => emitMorningEvents(db, ws, now));
+  await each(await workspacesWithEvents(db, now), async (ws) => {
+    const ran = await runEvents(db, ws, { now });
+    for (const k of Object.keys(total) as (keyof RunTotals)[]) total[k] += ran[k];
+  });
+  return { ...total, problems };
 }
