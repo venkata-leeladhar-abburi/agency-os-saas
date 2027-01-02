@@ -133,7 +133,7 @@ export default function HomePage() {
                       view="client"
                       phase="Design"
                       title="Homepage design"
-                      description="After you approve, the team starts building the pages."
+                      description="After you approve, the team starts the next phase."
                       approver={DEAL.signer}
                     />
                   </div>

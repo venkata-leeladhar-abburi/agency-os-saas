@@ -88,7 +88,8 @@ export {
 } from './components/tooltip';
 export { ThemeToggle, type ThemeChoice, type ThemeToggleProps } from './theme/theme-toggle';
 export { ActivityFeed, type ActivityItem } from './patterns/activity-feed';
-export { AppShell, ExampleBadge, PageHeader, type AppShellProps } from './patterns/app-shell';
+export { AppShell, PageHeader, type AppShellProps } from './patterns/app-shell';
+export { ExampleBadge } from './patterns/example-badge';
 export { Checklist, type ChecklistItem, type ChecklistProps } from './patterns/checklist';
 export {
   CommandMenu,

@@ -44,7 +44,7 @@ export function Legal({ page }: { page: LegalPage }) {
         <div className="grid max-w-prose justify-items-start gap-3 lg:pt-2">
           <h2 className="text-title-lg">This page is being prepared</h2>
           <p className="text-body-lg text-pretty text-muted-foreground">
-            It will say {page.about}. The text comes from a lawyer, and it will be here before
+            It will set out {page.about}. The text comes from a lawyer, and it will be here before
             Agency OS opens to everyone.
           </p>
           <Link

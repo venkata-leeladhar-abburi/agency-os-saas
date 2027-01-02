@@ -42,7 +42,8 @@ import {
   WORKSPACE,
 } from '../example/data';
 import { ActivityFeed } from './activity-feed';
-import { AppShell, ExampleBadge, PageHeader } from './app-shell';
+import { AppShell, PageHeader } from './app-shell';
+import { ExampleBadge } from './example-badge';
 import { CellMain, DataTable, type ColumnDef } from './data-table';
 import { MetricCard } from './metric-card';
 import { PhaseStepper } from './phase-stepper';

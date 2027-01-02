@@ -1,4 +1,4 @@
-import { Logo, buttonVariants } from '@agency-os/ui';
+import { buttonVariants, cn, Logo } from '@agency-os/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AnalyticsLine } from '@/components/telemetry/analytics-choice';
@@ -33,7 +33,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
             >
               Pricing
             </Link>
-            <Link href="/sign-in" className={buttonVariants({ size: 'lg' })}>
+            <Link href="/sign-in" className={cn(buttonVariants({ size: 'lg' }))}>
               Sign in
             </Link>
           </nav>
@@ -64,7 +64,9 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
             </p>
             <AnalyticsLine />
           </div>
-          <ThemeSwitch />
+          <div className="pt-1.5">
+            <ThemeSwitch />
+          </div>
         </div>
       </footer>
       <UsageAnalytics place="page" />

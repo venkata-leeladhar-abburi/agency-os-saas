@@ -41,7 +41,7 @@ export function GstExample({ totals }: { totals: Record<Place, InvoiceTotals> })
           {PLACES.map((p) => (
             <label
               key={p.value}
-              className="inline-flex h-control-xl cursor-pointer items-center justify-center rounded-sm px-3 text-body font-medium text-muted-foreground transition-[background-color,color,box-shadow] duration-120 hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring max-sm:flex-1 sm:h-control-md"
+              className="inline-flex h-control-xl cursor-pointer items-center justify-center rounded-sm px-3 text-body font-medium whitespace-nowrap text-muted-foreground transition-[background-color,color,box-shadow] duration-120 hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring max-sm:flex-auto max-sm:px-2 sm:h-control-md"
             >
               <input
                 type="radio"

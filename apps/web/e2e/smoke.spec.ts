@@ -5,7 +5,7 @@ test('home page loads in the Agency OS theme with no accessibility violations', 
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Agency OS' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Write the quote once/ })).toBeVisible();
   const font = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
   expect(font).toContain('Geist');
   const results = await new AxeBuilder({ page }).analyze();
