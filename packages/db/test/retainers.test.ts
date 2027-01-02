@@ -418,6 +418,20 @@ describe('changing a retainer', () => {
     );
   });
 
+  it('keeps a price’s amount to what its lines come to', async () => {
+    const id = await add({
+      name: 'Example hours',
+      lines: [{ ...line(33_335n), quantity: '1.5' }, line(100n)],
+    });
+    // 1.5 × 333.35 rounds half up.
+    expect((await read(id)).prices[0]!.amountMinor).toBe(50_003n + 100n);
+    await expect(
+      as(owner, (tx) =>
+        tx.execute(sql`update retainer_prices set amount_minor = 1 where retainer_id = ${id}`),
+      ),
+    ).rejects.toMatchObject(pgError(/retainer_lines_required/));
+  });
+
   it('refuses a project of another client, and an empty price', async () => {
     const projectId = await as(owner, (tx) =>
       createProject(tx, ws, { clientId: usClientId, name: 'Example Other' }, owner.userId),
@@ -461,6 +475,20 @@ describe('who can do what', () => {
         { code: 'retainer_not_found' },
       );
     }
+  });
+
+  it('gives visitors nothing, and members only what the app calls', async () => {
+    const reach = await t.admin`select r.role, p.proname from pg_proc p,
+      (values ('anon'), ('authenticated')) r(role)
+      where p.pronamespace = 'public'::regnamespace and p.proname ~ 'retainer'
+        and has_function_privilege(r.role, p.oid, 'execute')`;
+    expect(reach.map((x) => `${x.role} ${x.proname}`)).toEqual(['authenticated portal_retainers']);
+    const tables =
+      await t.admin`select c.relname, g.privilege_type from pg_class c, aclexplode(c.relacl) g
+      where c.relname ~ '^retainer' and c.relkind = 'r'
+        and (g.grantee in (0, 'anon'::regrole)
+          or (g.grantee = 'authenticated'::regrole and g.privilege_type not in ('SELECT', 'INSERT', 'DELETE')))`;
+    expect(tables).toHaveLength(0);
   });
 
   it('keeps workspaces apart', async () => {

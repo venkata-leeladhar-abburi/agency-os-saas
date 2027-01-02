@@ -121,6 +121,12 @@ BEGIN
   IF v_row.from_on <= retainer_billed_to(r.id) THEN
     RAISE EXCEPTION 'retainer_price_billed';
   END IF;
+  -- The price shown is what its lines come to, rounded for each line as on the invoice.
+  IF TG_OP <> 'DELETE' AND NEW.amount_minor IS DISTINCT FROM (
+    SELECT sum(round((l ->> 'quantity')::numeric * (l ->> 'rateMinor')::numeric))
+    FROM jsonb_array_elements(NEW.lines) l) THEN
+    RAISE EXCEPTION 'retainer_lines_required';
+  END IF;
   RETURN v_row;
 END;
 $$;--> statement-breakpoint
@@ -242,6 +248,9 @@ GRANT SELECT, INSERT ON retainer_periods TO authenticated;--> statement-breakpoi
 GRANT UPDATE (ends_on, invoice_id) ON retainer_periods TO authenticated;--> statement-breakpoint
 GRANT ALL ON retainers, retainer_prices, retainer_periods TO service_role;--> statement-breakpoint
 REVOKE ALL ON FUNCTION retainer_billed_to(uuid), portal_retainers() FROM PUBLIC, anon, authenticated;--> statement-breakpoint
+-- Triggers run without this right; nobody calls these directly.
+REVOKE ALL ON FUNCTION guard_retainer(), guard_retainer_price(), guard_retainer_period(), guard_retainer_invoice()
+  FROM PUBLIC, anon, authenticated;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION portal_retainers() TO authenticated, service_role;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION retainer_billed_to(uuid) TO service_role;--> statement-breakpoint
 
