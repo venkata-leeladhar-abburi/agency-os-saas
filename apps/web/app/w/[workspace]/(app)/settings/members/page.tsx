@@ -48,6 +48,7 @@ export default async function MembersPage({ params }: { params: Promise<{ worksp
     team(workspace),
     planOverview(workspace),
   ]);
+  const isOwner = members.some((m) => m.you && m.role === 'owner');
   const seats = plan.rows.find((r) => r.resource === 'members')!;
   return (
     <>
@@ -79,11 +80,17 @@ export default async function MembersPage({ params }: { params: Promise<{ worksp
                   {m.email} · {m.title}
                 </span>
               </span>
-              {m.you ? (
+              {m.you || (m.role === 'owner' && !isOwner) ? (
                 <Badge>{m.roleLabel}</Badge>
               ) : (
                 <>
-                  <RoleSelect slug={workspace} memberId={m.id} name={m.name} role={m.role} />
+                  <RoleSelect
+                    slug={workspace}
+                    memberId={m.id}
+                    name={m.name}
+                    role={m.role}
+                    canMakeOwner={isOwner}
+                  />
                   <RemoveMember slug={workspace} memberId={m.id} name={m.name} />
                 </>
               )}

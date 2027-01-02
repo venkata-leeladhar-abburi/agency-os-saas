@@ -152,7 +152,8 @@ run('team, notifications and the audit log on the database', () => {
     );
     await postDailyUpdateFor(owner, { done: 'Wireframes', next: '', blockers: '' });
     await postDailyUpdateFor(owner, { done: 'Wireframes v2', next: 'Review', blockers: '' });
-    const today = new Date().toISOString().slice(0, 10);
+    // The day in the workspace's time zone: UTC is still on yesterday until 05:30 in India.
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
     const updates = await dailyUpdatesOn(owner, today);
     expect(updates.posted).toHaveLength(1);
     expect(updates.mine).toMatchObject({ member: 'Kiran Rao', done: 'Wireframes v2' });

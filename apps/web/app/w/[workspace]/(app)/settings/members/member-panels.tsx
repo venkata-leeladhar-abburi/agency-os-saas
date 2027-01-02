@@ -91,11 +91,14 @@ export function RoleSelect({
   memberId,
   name,
   role,
+  canMakeOwner,
 }: {
   slug: string;
   memberId: string;
   name: string;
   role: Role;
+  /** Only an owner can make another owner. */
+  canMakeOwner: boolean;
 }) {
   const [state, action] = useActionState(changeRoleAction.bind(null, slug, memberId), EMPTY_FORM);
   const form = useRef<HTMLFormElement>(null);
@@ -104,7 +107,9 @@ export function RoleSelect({
       <Select
         aria-label={`Role for ${name}`}
         name="role"
-        options={Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }))}
+        options={Object.entries(ROLE_LABELS)
+          .filter(([value]) => canMakeOwner || value !== 'owner')
+          .map(([value, label]) => ({ value, label }))}
         defaultValue={role}
         onChange={() => form.current?.requestSubmit()}
         containerClassName="w-40"

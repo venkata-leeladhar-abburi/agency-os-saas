@@ -33,6 +33,7 @@ export type RazorpaySubscriptionEvent = {
         id: string;
         status: SubscriptionStatus;
         current_end?: number | null;
+        created_at?: number | null;
         notes?: { workspace_id?: string; plan?: string };
       };
     };
@@ -54,6 +55,30 @@ const ENDED = new Set<SubscriptionStatus>([
   'expired',
   'paused',
 ]);
+/** Statuses a subscription never leaves. */
+const FINAL = new Set<SubscriptionStatus>(['cancelled', 'completed', 'expired']);
+
+type CurrentSubscription = Pick<
+  typeof subscriptions.$inferSelect,
+  'providerSubscriptionId' | 'providerCreatedAt' | 'status'
+>;
+
+/**
+ * Providers don't promise the order of events. One is out of date when its subscription has already
+ * finished, or when the workspace has since moved to a newer subscription.
+ */
+function outOfDate(
+  current: CurrentSubscription | undefined,
+  event: { id: string; status: SubscriptionStatus; createdAt: Date | null },
+): boolean {
+  if (!current) return false;
+  if (current.providerSubscriptionId === event.id)
+    return FINAL.has(current.status) && !FINAL.has(event.status);
+  if (current.providerCreatedAt && event.createdAt)
+    return event.createdAt < current.providerCreatedAt;
+  // Without dates to compare, another subscription can't end the one that is paid for.
+  return PAID.has(current.status) && !PAID.has(event.status);
+}
 
 export type WebhookOutcome = 'applied' | 'duplicate' | 'ignored';
 
@@ -94,8 +119,29 @@ export async function applyRazorpaySubscriptionEvent(
     plan,
     status: entity.status,
     providerSubscriptionId: entity.id,
+    providerCreatedAt: entity.created_at ? new Date(entity.created_at * 1000) : null,
     currentPeriodEnd: entity.current_end ? new Date(entity.current_end * 1000) : null,
   };
+  // The workspace row is the lock: two events for one workspace are applied one after the other.
+  await tx
+    .select({ id: workspaces.id })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .for('update');
+  const [current] = await tx
+    .select()
+    .from(subscriptions)
+    .where(eq(subscriptions.workspaceId, workspaceId));
+  if (
+    outOfDate(current, {
+      id: entity.id,
+      status: entity.status,
+      createdAt: values.providerCreatedAt,
+    })
+  ) {
+    await done();
+    return 'ignored';
+  }
   await tx
     .insert(subscriptions)
     .values({ workspaceId, ...values })
