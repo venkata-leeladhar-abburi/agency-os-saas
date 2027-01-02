@@ -22,3 +22,4 @@ export * from './email';
 export * from './questionnaires';
 export * from './questionnaire-templates';
 export * from './client-todos';
+export * from './files';
