@@ -8,8 +8,8 @@ import {
 } from './notifications';
 
 describe('notification defaults', () => {
-  it('lists every event from the defaults table, and the proposed question kind', () => {
-    expect(NOTIFICATION_KEYS).toHaveLength(15);
+  it('lists every event from the defaults table, and the proposed kinds', () => {
+    expect(NOTIFICATION_KEYS).toHaveLength(19);
     expect(channelsFor('proposal.question')).toEqual({ inApp: true, email: 'on' });
     expect(isNotificationKey('payment.received')).toBe(true);
     expect(isNotificationKey('toString')).toBe(false);

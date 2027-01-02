@@ -19,3 +19,6 @@ export * from './colour';
 export * from './reminders';
 export * from './dashboard';
 export * from './email';
+export * from './questionnaires';
+export * from './questionnaire-templates';
+export * from './client-todos';
