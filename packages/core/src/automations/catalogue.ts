@@ -247,7 +247,7 @@ export const AUTOMATIONS = {
       message:
         'I wanted to check whether you have everything you need to decide on our proposal. If something is unclear or should change, reply to this email and we’ll sort it out.',
     }),
-    did: (p) => `sent ${p.client} a nudge. The proposal was opened but not signed for 3 days`,
+    did: (p) => `queued a nudge to ${p.client}. The proposal was opened but not signed for 3 days`,
   }),
 
   proposal_last_reminder: define<ProposalFacts>({
@@ -267,7 +267,7 @@ export const AUTOMATIONS = {
       message: `Our proposal is open until ${formatDate(p.expiresOn)}. If you’d like to go ahead, you can sign it online before then. If you need more time, reply to this email.`,
     }),
     did: (p) =>
-      `sent ${p.client} a last reminder. The proposal expires on ${formatDate(p.expiresOn)}`,
+      `queued a last reminder to ${p.client}. The proposal expires on ${formatDate(p.expiresOn)}`,
   }),
 
   lead_follow_up: define<LeadFacts>({
@@ -415,7 +415,7 @@ export const AUTOMATIONS = {
       approve: 'Send reminder',
       message: `“${f.gate}” is waiting for your approval. If something should change, you can say so there too.`,
     }),
-    did: (f) => `reminded ${f.approver} about “${f.gate}”. It had waited ${f.days} days`,
+    did: (f) => `queued a reminder to ${f.approver} about “${f.gate}”. It had waited ${f.days} days`,
   }),
 
   signoff_overdue: define<WaitingFacts>({

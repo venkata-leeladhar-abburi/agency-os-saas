@@ -126,6 +126,15 @@ export const NOTIFICATION_KINDS = {
     email: 'on',
     subject: '[name] invited you to [workspace] on Agency OS',
   },
+  // Proposed (question 27): what an automation tells people inside the agency.
+  'automation.update': {
+    label: 'Updates from automations',
+    area: 'team',
+    recipients: 'Project team, project lead, the sender of a proposal',
+    inApp: 'on',
+    email: 'off',
+    subject: null,
+  },
   'digest.daily': {
     label: 'Daily digest',
     area: 'team',

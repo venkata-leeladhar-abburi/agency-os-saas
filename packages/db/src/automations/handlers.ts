@@ -277,12 +277,33 @@ async function draftInvoices(tx: Tx, facts: BillFacts, ctx: PerformContext): Pro
 
 // ---- Phases ----
 
-/** The next phase to start: the first after `after` that isn't finished or skipped. */
+/**
+ * The next phase to start: the first after `after` that isn't finished or skipped. `open` is an
+ * earlier sign-off that is still needed; the database refuses to start a phase before it.
+ */
 function phaseAfter(project: ProjectAndClient['project'], after = -1) {
   const next = project.phases.find(
     (p) => p.position > after && p.status !== 'done' && p.status !== 'skipped',
   );
-  return { next: next ?? null, started: next ? next.status !== 'not_started' : false };
+  const open = project.phases.find(
+    (p) =>
+      next &&
+      p.position < next.position &&
+      p.status !== 'skipped' &&
+      p.gate &&
+      p.gate.status !== 'approved' &&
+      p.gate.status !== 'skipped',
+  )?.gate;
+  return { next: next ?? null, started: next ? next.status !== 'not_started' : false, open };
+}
+
+/** Why a phase doesn't start now, whatever set it off. */
+function phaseHeld(
+  project: ProjectAndClient['project'],
+  { started, open }: ReturnType<typeof phaseAfter>,
+) {
+  if (project.status !== 'active') return 'The project isn’t active.';
+  return open && !started ? `“${open.title}” still needs approval first.` : null;
 }
 
 /** Tells everyone on a project except whoever did it. */
@@ -389,7 +410,7 @@ export const HANDLERS = {
           proposalId: p.id,
           signed: p.status === 'signed',
           client: client?.name ?? null,
-          name: start?.name ?? p.title,
+          name: start?.name ?? p.title.replace(/^Proposal for /, 'Project for '),
           budgetMinor: start?.budgetMinor ?? null,
           currency: start?.currency ?? client?.currency ?? 'INR',
           existing: start?.existing?.name ?? started?.name ?? null,
@@ -445,7 +466,8 @@ export const HANDLERS = {
       const p = await getProposal(tx, event.subjectId);
       const client = p?.clientId ? await getClient(tx, p.clientId) : null;
       if (!p || !client || client.deletedAt) return null;
-      const contact = client.contacts[0];
+      // The main contact, or the first one with somewhere to send the invite.
+      const contact = client.contacts.find((c) => c.email) ?? client.contacts[0];
       return {
         facts: {
           clientId: client.id,
@@ -487,7 +509,8 @@ export const HANDLERS = {
       // An invoice outside a billing plan starts nothing.
       if (!found) return null;
       const { project, client } = found;
-      const { next, started } = phaseAfter(project);
+      const after = phaseAfter(project);
+      const { next, started } = after;
       return {
         facts: {
           projectId: project.id,
@@ -496,9 +519,7 @@ export const HANDLERS = {
           notDue:
             part.dueKind !== 'signing'
               ? 'This invoice isn’t the advance.'
-              : project.status !== 'active'
-                ? 'The project isn’t active.'
-                : null,
+              : phaseHeld(project, after),
           phase: next?.name ?? null,
           started,
         },
@@ -588,7 +609,8 @@ export const HANDLERS = {
       const found = await projectOfGate(tx, event.subjectId);
       if (!found) return null;
       const { project, phase, gate, client } = found;
-      const { next, started } = phaseAfter(project, phase.position);
+      const after = phaseAfter(project, phase.position);
+      const { next, started } = after;
       return {
         facts: {
           projectId: project.id,
@@ -597,9 +619,7 @@ export const HANDLERS = {
           notDue:
             gate.status !== 'approved'
               ? 'The approval was reopened.'
-              : project.status !== 'active'
-                ? 'The project isn’t active.'
-                : null,
+              : phaseHeld(project, after),
           phase: next?.name ?? null,
           started,
         },
@@ -633,5 +653,11 @@ export const HANDLERS = {
     },
     perform: (tx, { facts }, ctx) => draftInvoices(tx, facts, ctx),
   }),
-} satisfies { [K in AutomationKey]: Handler<FactsOf<K>, never> | Handler<FactsOf<K>, unknown> | object };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each handler's own data
+} satisfies { [K in AutomationKey]: Handler<FactsOf<K>, any> };
+
+/** The handler for an automation, for the runner: what it loads is only handed back to it. */
+export function handlerOf<K extends AutomationKey>(key: K): Handler<FactsOf<K>, unknown> {
+  return HANDLERS[key] as unknown as Handler<FactsOf<K>, unknown>;
+}
 
